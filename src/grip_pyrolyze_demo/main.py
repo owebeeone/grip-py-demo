@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import signal
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
 
 from pyrolyze.pyrolyze_native_pyside6 import create_host, reconcile_window_content
 from pyrolyze.runtime import AppContextStore, RenderContext, dirtyof
@@ -37,6 +38,26 @@ def _build_app_context_store(runtime: DemoRuntime, host_app: object | None) -> A
     return store
 
 
+class _UiFlushDispatcher(QObject):
+    """Qt thread-affine signal receiver, rather than a passive state record."""
+
+    requested = Signal(object)
+
+    def __init__(self, reconcile: Callable[[], None]) -> None:
+        super().__init__()
+        self._reconcile = reconcile
+        self.requested.connect(self._deliver, Qt.ConnectionType.QueuedConnection)
+
+    def post(self, callback: Callable[[], None]) -> None:
+        # Grip can notify from its async thread, which has no Qt event loop.
+        self.requested.emit(callback)
+
+    @Slot(object)
+    def _deliver(self, callback: Callable[[], None]) -> None:
+        callback()
+        self._reconcile()
+
+
 def build_app_host() -> tuple[Any, RenderContext, DemoRuntime]:
     runtime = DemoRuntime()
     host = create_host()
@@ -47,16 +68,8 @@ def build_app_host() -> tuple[Any, RenderContext, DemoRuntime]:
 
     def render_root() -> None:
         grip_pyrolyze_demo_app._pyrolyze_meta._func(ctx, dirtyof(), runtime)
-        reconcile_host()
 
-    def post_flush(callback: Any) -> None:
-        QTimer.singleShot(
-            0,
-            lambda: (
-                callback(),
-                reconcile_host(),
-            ),
-        )
+    dispatcher = _UiFlushDispatcher(reconcile_host)
 
     tick_timer = QTimer(host.app)
     tick_timer.setInterval(1000)
@@ -64,8 +77,9 @@ def build_app_host() -> tuple[Any, RenderContext, DemoRuntime]:
     tick_timer.start()
     setattr(host.app, "_demo_tick_timer", tick_timer)
 
-    ctx.set_flush_poster(post_flush)
+    ctx.set_flush_poster(dispatcher.post)
     ctx.mount(render_root)
+    reconcile_host()
     return host, ctx, runtime
 
 

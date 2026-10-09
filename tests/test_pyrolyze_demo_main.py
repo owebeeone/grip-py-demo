@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import threading
+
 from PySide6.QtWidgets import QMainWindow
 from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QComboBox
+from PySide6.QtWidgets import QPushButton
 
 
 def test_pyrolyze_demo_build_app_host_mounts_root_window() -> None:
@@ -34,6 +38,73 @@ def test_pyrolyze_demo_initial_view_is_clock_and_tab_switches() -> None:
 
         labels = [widget.text() for widget in root.findChildren(QLabel)]
         assert any(text.startswith("Current weather provider:") for text in labels)
+    finally:
+        host.close()
+        ctx.close_app_contexts()
+
+
+def test_weather_location_dropdown_updates_and_retains_selection() -> None:
+    from grip_pyrolyze_demo.main import build_app_host
+
+    host, ctx, runtime = build_app_host()
+    try:
+        runtime.set_tab("weather")
+        host.app.processEvents()
+        host.app.processEvents()
+        combo = host.root_widget.findChild(QComboBox, "weather:A:locations")
+        assert combo is not None
+        assert tuple(combo.itemText(i) for i in range(combo.count())) == tuple(runtime.location_options)
+        target = next(option for option in runtime.location_options if option != combo.currentText())
+        combo.setCurrentText(target)
+        host.app.processEvents()
+        host.app.processEvents()
+        assert host.root_widget.findChild(QComboBox, "weather:A:locations") is combo
+        assert combo.currentText() == target
+        assert runtime.get_weather_location("A") == target
+        assert combo.count() == len(runtime.location_options)
+    finally:
+        host.close()
+        ctx.close_app_contexts()
+
+
+def test_weather_provider_buttons_update_rendered_provider() -> None:
+    from grip_pyrolyze_demo.main import build_app_host
+
+    host, ctx, runtime = build_app_host()
+    try:
+        runtime.set_tab("weather")
+        host.app.processEvents()
+        host.app.processEvents()
+        for provider in ("mock", "meteo", "mock"):
+            host.root_widget.findChild(QPushButton, f"weather:provider:{provider}").click()
+            host.app.processEvents()
+            host.app.processEvents()
+            assert runtime.get_weather_provider() == provider
+            label = host.root_widget.findChild(QLabel, "weather:provider:label")
+            assert label.text() == f"Current weather provider: {provider}"
+    finally:
+        host.close()
+        ctx.close_app_contexts()
+
+
+def test_worker_flush_request_runs_on_ui_thread() -> None:
+    from grip_pyrolyze_demo.main import build_app_host
+
+    host, ctx, _runtime = build_app_host()
+    calls: list[threading.Thread] = []
+    try:
+        worker = threading.Thread(
+            target=lambda: ctx._state_mgr._flush_poster(
+                lambda: calls.append(threading.current_thread())
+            )
+        )
+        worker.start()
+        worker.join(timeout=2)
+        assert not worker.is_alive()
+        assert calls == []
+        host.app.processEvents()
+        host.app.processEvents()
+        assert calls == [threading.current_thread()]
     finally:
         host.close()
         ctx.close_app_contexts()

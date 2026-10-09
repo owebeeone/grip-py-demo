@@ -121,13 +121,12 @@ def weather_column(runtime: DemoRuntime, column: str, title: str) -> None:
     with Qt.CQGroupBox(title, objectName=f"weather:{column}:group"):
         with Qt.CQVBoxLayout(objectName=f"weather:{column}:layout"):
             Qt.CQLabel(f"Location: {_fmt(geo_label or location)}", objectName=f"weather:{column}:location")
-            with Qt.CQHBoxLayout(objectName=f"weather:{column}:locations"):
-                for option in keyed(runtime.location_options, key=lambda entry: entry):
-                    Qt.CQPushButton(
-                        option,
-                        objectName=f"weather:{column}:location:{option}",
-                        on_clicked=lambda checked=False, next_location=option: runtime.set_weather_location(column, next_location),
-                    )
+            Qt.CQComboBox(
+                items=runtime.location_options,
+                currentText=location or "",
+                objectName=f"weather:{column}:locations",
+                on_currentTextChanged=lambda next_location: runtime.set_weather_location(column, next_location),
+            )
             Qt.CQLabel(f"Temp (°C): {_fmt(temp)}", objectName=f"weather:{column}:temp")
             Qt.CQLabel(f"Humidity (%): {_fmt(humidity)}", objectName=f"weather:{column}:humidity")
             Qt.CQLabel(f"Wind (kph): {_fmt(wind)}", objectName=f"weather:{column}:wind")
