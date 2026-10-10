@@ -94,7 +94,7 @@ def test_worker_flush_request_runs_on_ui_thread() -> None:
     calls: list[threading.Thread] = []
     try:
         worker = threading.Thread(
-            target=lambda: ctx._state_mgr._flush_poster(
+            target=lambda: ctx._flush_poster(
                 lambda: calls.append(threading.current_thread())
             )
         )
