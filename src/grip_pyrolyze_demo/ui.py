@@ -4,14 +4,17 @@
 from __future__ import annotations
 
 from datetime import datetime
+from functools import partial
 
 from PySide6.QtWidgets import QBoxLayout
 
 from grip_pyrolyze.core import use_grip
-from pyrolyze.api import keyed, pyrolyze
-from pyrolyze.backends.pyside6.generated_library import PySide6UiLibrary as Qt
+from pyrolyze.api import MISSING, keyed, pyrolyze
+from pyrolyze_qt6.generated_library import PySide6UiLibrary as Qt
 
+from .coin_scopes import CoinScopes
 from .demo_runtime import DemoRuntime
+from .guides import GUIDES
 
 
 def _fmt(value: object) -> str:
@@ -38,44 +41,95 @@ def tab_bar(runtime: DemoRuntime) -> None:
     current_tab = use_grip(runtime.grips.CURRENT_TAB, runtime.main_context)
     with Qt.CQHBoxLayout(objectName="tabs:row"):
         Qt.CQPushButton(
-            f"Clock{' *' if current_tab == 'clock' else ''}",
-            objectName="tabs:clock",
-            on_clicked=lambda: runtime.set_tab("clock"),
+            "Overview", objectName="tabs:overview", enabled=current_tab != "overview",
+            on_clicked=partial(runtime.set_tab, "overview"),
         )
-        Qt.CQPushButton(
-            f"Calculator{' *' if current_tab == 'calc' else ''}",
-            objectName="tabs:calc",
-            on_clicked=lambda: runtime.set_tab("calc"),
+        for tab, title, _try_it, _notice in keyed(GUIDES, key=lambda guide: guide[0]):
+            Qt.CQPushButton(
+                title, objectName=f"tabs:{tab}", enabled=current_tab != tab,
+                on_clicked=partial(runtime.set_tab, tab),
+            )
+
+
+@pyrolyze
+def overview_panel(runtime: DemoRuntime) -> None:
+    with Qt.CQVBoxLayout(objectName="overview:panel"):
+        Qt.CQLabel("Explore reactive data flow with GRIP", objectName="overview:title")
+        Qt.CQLabel(
+            "See how values, actions, async providers, and streams fit into a context graph.",
+            wordWrap=True,
         )
-        Qt.CQPushButton(
-            f"Weather{' *' if current_tab == 'weather' else ''}",
-            objectName="tabs:weather",
-            on_clicked=lambda: runtime.set_tab("weather"),
+        for tab, title, try_it, notice in keyed(GUIDES, key=lambda guide: guide[0]):
+            with Qt.CQGroupBox(title):
+                with Qt.CQVBoxLayout():
+                    Qt.CQLabel(f"Try: {try_it}", wordWrap=True)
+                    Qt.CQLabel(f"Notice: {notice}", wordWrap=True)
+                    Qt.CQPushButton(
+                        f"Explore {title}", objectName=f"overview:{tab}",
+                        on_clicked=partial(runtime.set_tab, tab),
+                    )
+        Qt.CQLabel(
+            "Use Show Graph to follow providers and values, View Code to read the current example, "
+            "or Dump Graph to save a snapshot.", wordWrap=True,
         )
 
 
 @pyrolyze
-def clock_panel(runtime: DemoRuntime) -> None:
+def example_guide(tab: str) -> None:
+    with Qt.CQVBoxLayout(objectName="example:guide"):
+        for key, title, try_it, notice in keyed(GUIDES, key=lambda guide: guide[0]):
+            if key == tab:
+                Qt.CQLabel(title)
+                Qt.CQLabel(f"Try: {try_it}", wordWrap=True)
+                Qt.CQLabel(f"Notice: {notice}", wordWrap=True)
+
+
+@pyrolyze
+def clock_value(runtime: DemoRuntime) -> None:
     current_time = use_grip(runtime.grips.CURRENT_TIME, runtime.main_context)
+    if isinstance(current_time, datetime):
+        Qt.CQLabel(f"Time: {current_time:%H:%M:%S}", objectName="clock:time")
+
+
+@pyrolyze
+def description_editor(runtime: DemoRuntime) -> None:
+    context = runtime.description_context
+    description = use_grip(runtime.grips.DESCRIPTION, context)
+    slug = use_grip(runtime.grips.DESCRIPTION_SLUG, context)
+    stats = use_grip(runtime.grips.DESCRIPTION_STATS, context)
+    with Qt.CQGroupBox("Text & derived values"):
+        with Qt.CQVBoxLayout():
+            Qt.CQLabel("Description")
+            Qt.CQLineEdit(
+                text=MISSING if runtime.description_editing else (description or ""),
+                objectName="clock:description",
+                accessibleName="Description",
+            )
+            Qt.CQLabel(f"Stored value: {description or '—'}", objectName="description:stored")
+            Qt.CQLabel(f"Computed slug: {slug or '—'}", objectName="description:slug")
+            Qt.CQLabel(f"Text statistics: {stats or '—'}", objectName="description:stats")
+
+
+@pyrolyze
+def clock_panel(runtime: DemoRuntime) -> None:
     page_size = use_grip(runtime.grips.PAGE_SIZE, runtime.main_context)
-    description = use_grip(runtime.grips.DESCRIPTION, runtime.main_context)
     count_value = use_grip(runtime.grips.COUNT, runtime.main_context)
     count = int(count_value or 0)
 
     with Qt.CQVBoxLayout(objectName="clock:panel"):
-        if isinstance(current_time, datetime) and count % 2 == 0:
-            Qt.CQLabel(
-                f"Time: {current_time:%H:%M:%S}",
-                objectName="clock:time",
-            )
+        if count % 2 == 0:
+            clock_value(runtime)
         else:
             Qt.CQLabel("Count is odd - no time", objectName="clock:hidden")
         Qt.CQLabel(f"Page size: {_fmt(page_size)}", objectName="clock:page_size")
         with Qt.CQHBoxLayout(objectName="clock:count_row"):
             Qt.CQPushButton("-", objectName="clock:decrement", on_clicked=runtime.decrement_count)
-            Qt.CQLabel(f"Count: {count}", objectName="clock:count")
+            Qt.CQLineEdit(
+                text=MISSING if runtime.count_editing else str(count),
+                objectName="clock:count", accessibleName="Count",
+            )
             Qt.CQPushButton("+", objectName="clock:increment", on_clicked=runtime.increment_count)
-        Qt.CQLabel(f"Description: {_fmt(description)}", objectName="clock:description")
+        description_editor(runtime)
 
 
 @pyrolyze
@@ -162,10 +216,53 @@ def weather_panel(runtime: DemoRuntime) -> None:
             weather_column(runtime, "B", "Location B")
 
 
+def _coin_price(price: float | None) -> str:
+    if price is None:
+        return "-"
+    return f"${price:,.2f}" if price >= 1 else f"${price:,.6f}"
+
+
+@pyrolyze
+def coin_column(coins: CoinScopes, column: str) -> None:
+    context = coins.contexts[column]
+    source = use_grip(coins.grips.COIN_SOURCE, context)
+    product = use_grip(coins.grips.COIN_PRODUCT, context)
+    price = use_grip(coins.grips.COIN_PRICE_USD, context)
+    volume = use_grip(coins.grips.COIN_VOLUME, context)
+    exchange = use_grip(coins.grips.COIN_EXCHANGE, context)
+    status = use_grip(coins.grips.COIN_STATUS, context)
+    updated = use_grip(coins.grips.COIN_UPDATED_AT, context)
+    with Qt.CQGroupBox(f"Market {column}"):
+        with Qt.CQVBoxLayout():
+            Qt.CQLabel("Source")
+            Qt.CQComboBox(
+                items=tuple(coins.sources.values()), currentText=coins.sources.get(source or "mock", "MockCoin"),
+                objectName=f"coins:{column}:source",
+                on_currentTextChanged=partial(coins.set_source, column),
+            )
+            Qt.CQLabel("Product")
+            Qt.CQComboBox(
+                items=coins.products, currentText=product or "", objectName=f"coins:{column}:product",
+                on_currentTextChanged=partial(coins.set_product, column),
+            )
+            Qt.CQLabel(f"Price (USD): {_coin_price(price)}", objectName=f"coins:{column}:price")
+            Qt.CQLabel(f"Volume: {f'{volume:,.2f}' if volume is not None else '-'}")
+            Qt.CQLabel(f"Exchange: {_fmt(exchange)}")
+            Qt.CQLabel(f"Status: {_fmt(status)}")
+            Qt.CQLabel(f"Updated: {updated:%H:%M:%S}" if isinstance(updated, datetime) else "Updated: -")
+
+
+@pyrolyze
+def coin_panel(coins: CoinScopes) -> None:
+    with Qt.CQHBoxLayout(objectName="coins:panel"):
+        coin_column(coins, "A")
+        coin_column(coins, "B")
+
+
 @pyrolyze
 def grip_pyrolyze_demo_app(runtime: DemoRuntime) -> None:
     current_tab_value = use_grip(runtime.grips.CURRENT_TAB, runtime.main_context)
-    current_tab = current_tab_value or "clock"
+    current_tab = current_tab_value or "overview"
 
     with Qt.CQMainWindow(
         windowTitle="Grip PyRolyze Demo",
@@ -176,9 +273,15 @@ def grip_pyrolyze_demo_app(runtime: DemoRuntime) -> None:
             with Qt.CQBoxLayout(QBoxLayout.Direction.TopToBottom):
                 app_header(runtime)
                 tab_bar(runtime)
-                if current_tab == "clock":
-                    clock_panel(runtime)
-                elif current_tab == "calc":
-                    calculator_panel(runtime)
+                if current_tab == "overview":
+                    overview_panel(runtime)
                 else:
-                    weather_panel(runtime)
+                    example_guide(current_tab)
+                    if current_tab == "clock":
+                        clock_panel(runtime)
+                    elif current_tab == "calc":
+                        calculator_panel(runtime)
+                    elif current_tab == "weather":
+                        weather_panel(runtime)
+                    elif runtime.coins is not None:
+                        coin_panel(runtime.coins)

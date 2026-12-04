@@ -22,14 +22,18 @@ def test_pyrolyze_demo_build_app_host_mounts_root_window() -> None:
         ctx.close_app_contexts()
 
 
-def test_pyrolyze_demo_initial_view_is_clock_and_tab_switches() -> None:
+def test_pyrolyze_demo_initial_view_is_overview_and_tab_switches() -> None:
     from grip_pyrolyze_demo.main import build_app_host
 
     host, ctx, runtime = build_app_host()
     try:
         root = host.root_widget
         labels = [widget.text() for widget in root.findChildren(QLabel)]
-        assert "Page size: 50" in labels
+        assert "Explore reactive data flow with GRIP" in labels
+        root.findChild(QPushButton, "overview:clock").click()
+        host.app.processEvents()
+        host.app.processEvents()
+        assert any(widget.text() == "Page size: 50" for widget in root.findChildren(QLabel))
         assert not any(text.startswith("Current weather provider:") for text in labels)
 
         runtime.set_tab("weather")

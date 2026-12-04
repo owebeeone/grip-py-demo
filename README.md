@@ -58,6 +58,18 @@ Notes:
 - Use `:` to separate `PYTHONPATH` entries on macOS/Linux.
 - `Ctrl-C` (`SIGINT`) is handled for clean shutdown.
 
+## Run the Pyrolyze variant
+
+From this checkout in the GWZ workspace, use the matching local core and
+Qt 6 backend from the lockfile:
+
+```bash
+uv run --python 3.12 --locked grip-pyrolyze-demo
+```
+
+The Pyrolyze variant uses the standalone `pyrolyze-qt6` backend. The
+`grip-py-demo` command runs the original PySide6 application.
+
 ## Test
 
 ```bash

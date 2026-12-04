@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+import re
+from typing import Any, cast
 
 from grip_py import (
     Drip,
@@ -18,7 +19,9 @@ from grip_py import (
 
 from grip_pyrolyze import GRIP_DEFAULT_REGISTRY, use_grip_child_context
 
+from .coin_scopes import CoinScopes
 from .constants import LOCATION_OPTIONS
+from .description import configure_description
 from .grips import DemoGrips, ProviderName, TabName, WeatherGrips
 from .openmeteo_taps import LocationToGeoTap, OpenMeteoWeatherTap
 from .taps import CalculatorTap, ClockTap, FormulaWeatherTap
@@ -52,13 +55,17 @@ class DemoRuntime:
         self.main_context = self.grok.main_presentation_context
 
         self.clock_tap = ClockTap(self.grips, initial_time=initial_time)
+        self._wall_clock = initial_time is None
         self.count_tap = create_atom_value_tap(self.grips.COUNT, initial=1)
-        self.tab_tap = create_atom_value_tap(self.grips.CURRENT_TAB, initial="clock")
+        self.tab_tap = create_atom_value_tap(self.grips.CURRENT_TAB, initial="overview")
         self.page_size_tap = create_atom_value_tap(self.grips.PAGE_SIZE, initial=50)
-        self.description_tap = create_atom_value_tap(
-            self.grips.DESCRIPTION,
-            initial="PySide6 demo using grip-py with manual refresh",
-        )
+        self.description_context = use_grip_child_context("description", ctx=self.main_context)
+        self.description_tap = configure_description(self.description_context)
+        self.count_editing = False
+        self.description_editing = False
+        self.coins: CoinScopes | None = None
+        self._coin_visit = 0
+        self._closed = False
         self.weather_provider_tap = create_atom_value_tap(
             self.grips.WEATHER_PROVIDER_NAME,
             initial="meteo",
@@ -71,7 +78,6 @@ class DemoRuntime:
         home.register_tap(self.count_tap)
         home.register_tap(self.tab_tap)
         home.register_tap(self.page_size_tap)
-        home.register_tap(self.description_tap)
         home.register_tap(self.weather_provider_tap)
         home.register_tap(self.calculator_tap)
         home.register_tap(self.location_to_geo_tap)
@@ -136,10 +142,33 @@ class DemoRuntime:
         return int(self._read(self.grips.PAGE_SIZE) or 0)
 
     def get_description(self) -> str:
-        return str(self._read(self.grips.DESCRIPTION) or "")
+        return str(self._read(self.grips.DESCRIPTION, ctx=self.description_context) or "")
 
     def get_count(self) -> int:
         return int(self._read(self.grips.COUNT) or 0)
+
+    def edit_count(self, draft: str) -> None:
+        self.count_editing = True
+        if not re.fullmatch(r"-?[0-9]+", draft):
+            return
+        digits = draft.lstrip("-").lstrip("0") or "0"
+        if len(digits) > 16:
+            return
+        value = int(digits) * (-1 if draft.startswith("-") else 1)
+        if abs(value) <= 2**53 - 1:
+            self.count_tap.set(value)
+
+    def finish_count_edit(self) -> str:
+        self.count_editing = False
+        return str(self.get_count())
+
+    def edit_description(self, draft: str) -> None:
+        self.description_editing = True
+        self.description_tap.set(draft.upper())
+
+    def finish_description_edit(self) -> str:
+        self.description_editing = False
+        return self.get_description()
 
     def increment_count(self) -> None:
         self.count_tap.update(lambda count: int(count or 0) + 1)
@@ -151,13 +180,42 @@ class DemoRuntime:
         return self.get_count() % 2 == 0
 
     def get_tab(self) -> TabName:
-        tab = str(self._read(self.grips.CURRENT_TAB) or "clock")
-        return tab if tab in {"clock", "calc", "weather"} else "clock"
+        tab = self._read(self.grips.CURRENT_TAB)
+        if tab in {"overview", "clock", "calc", "weather", "coins"}:
+            return cast(TabName, tab)
+        return "overview"
 
     def set_tab(self, tab: TabName) -> None:
-        if tab not in {"clock", "calc", "weather"}:
+        if self._closed:
+            return
+        if tab not in {"overview", "clock", "calc", "weather", "coins"}:
             raise ValueError(f"unsupported tab: {tab}")
+        if tab == "coins" and self.coins is None:
+            self._coin_visit += 1
+            self.coins = CoinScopes(self.main_context, self._coin_visit)
+        if tab != "clock":
+            self.count_editing = False
+            self.description_editing = False
         self.tab_tap.set(tab)
+
+    def release_unmounted_scopes(self) -> None:
+        # Only detach providers after committing the render that removes the viewers.
+        if self.get_tab() != "coins":
+            self._close_coin_scopes()
+
+    def _close_coin_scopes(self) -> None:
+        scopes, self.coins = self.coins, None
+        if scopes is not None:
+            scopes.close()
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            self._close_coin_scopes()
+        finally:
+            self.grok.close()
 
     def get_calc_display(self) -> str:
         return str(self._read(self.grips.CALC_DISPLAY) or "0")
@@ -242,7 +300,13 @@ class DemoRuntime:
         self.mock_weather_tap.tick(step)
 
     def tick(self) -> None:
-        self.tick_clock(1)
+        if self._closed:
+            return
+        if self.get_tab() == "clock" and self.is_clock_visible():
+            if self._wall_clock:
+                self.clock_tap.set_time(datetime.now())
+            else:
+                self.tick_clock(1)
         self.tick_weather(1)
 
 

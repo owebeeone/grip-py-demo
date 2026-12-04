@@ -9,7 +9,8 @@ from typing import Literal
 from grip_py import Grip
 from grip_pyrolyze import define_grip
 
-TabName = Literal["clock", "calc", "weather"]
+ExampleTab = Literal["clock", "calc", "weather", "coins"]
+TabName = Literal["overview", "clock", "calc", "weather", "coins"]
 ProviderName = Literal["meteo", "mock"]
 
 
@@ -21,13 +22,12 @@ class DemoGrips:
         datetime.now().replace(microsecond=0),
     )
     PAGE_SIZE: Grip[int] = define_grip("PageSize", 50)
-    DESCRIPTION: Grip[str] = define_grip(
-        "Description",
-        "PySide6 demo using grip-py with manual refresh",
-    )
+    DESCRIPTION: Grip[str] = define_grip("Description", "")
+    DESCRIPTION_SLUG: Grip[str] = define_grip("DescriptionSlug", "")
+    DESCRIPTION_STATS: Grip[str] = define_grip("DescriptionStats", "")
     COUNT: Grip[int] = define_grip("Count", 1)
     CALC_DISPLAY: Grip[str] = define_grip("CalcDisplay", "0")
-    CURRENT_TAB: Grip[TabName] = define_grip("CurrentTab", "clock")
+    CURRENT_TAB: Grip[TabName] = define_grip("CurrentTab", "overview")
     WEATHER_PROVIDER_NAME: Grip[ProviderName] = define_grip(
         "WeatherProvider",
         "meteo",
