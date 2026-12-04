@@ -3,7 +3,7 @@ revision = 3
 requires-python = ">=3.12"
 
 [options]
-exclude-newer = "2026-11-22T17:12:52.424326Z"
+exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P1W"
 
 [[package]]
@@ -21,15 +21,16 @@ wheels = [
 
 [[package]]
 name = "astichi"
-version = "1.1.3"
-source = { editable = "../astichi" }
-
-[package.metadata]
-requires-dist = [
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
-    { name = "pytest", marker = "extra == 'test'", specifier = ">=7.0" },
+version = "1.1.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ae/3f/d44a6ed239ef026be639f3829bfe166525fba9f49faf8a5b97e8dff92ecd/astichi-1.1.5.tar.gz", hash = "sha256:7a668e477e71f3e9247a00c57a1698b79af985a7addf2c08738c09d699833c32", size = 1079138, upload-time = "2026-11-04T16:34:29.101Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4a/09/06025a9f9b542060cdbb9a6f74f600959860178cb07ce80429e11afb05d8/astichi-1.1.5-cp312-abi3-macosx_10_13_x86_64.whl", hash = "sha256:d29f248cf796e96c9bc74d1fc4c82c3041a1ef0d416af9575fc935c0d5ed6d26", size = 1934787, upload-time = "2026-11-04T16:34:20.605Z" },
+    { url = "https://files.pythonhosted.org/packages/eb/de/cd99c4b3a9c1b6d9207ea33c95385ed573a2341a27ae17804877d3564260/astichi-1.1.5-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:54bb2dcb0b15cb9608ae9397a495652a9c630c18c75660efa3e73b809438746b", size = 1829789, upload-time = "2026-11-04T16:34:22.188Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/21/3947fbfd73fe38b0f347e478807853903a15a0091c18a519f1310d5aa06d/astichi-1.1.5-cp312-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:65818b22df1b04c7a967d90b1c174d1c2d8026ad74e80195b1621153e74a25cf", size = 1845623, upload-time = "2026-11-04T16:34:23.956Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/11/4aa24f981ecc159328befc21d5d1fcf15a6469c0e8948bc7710bb2bb5b69/astichi-1.1.5-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:b412c87d293c74b4a86d609816ffe9b57293d0c96b869d08d7c000b1e9d00b70", size = 1991287, upload-time = "2026-11-04T16:34:25.879Z" },
+    { url = "https://files.pythonhosted.org/packages/3b/33/0381e601e2709ea67a85e9c5fc28b7f52f5a13bf82ccb653ac79ab0eae31/astichi-1.1.5-cp312-abi3-win_amd64.whl", hash = "sha256:7e9b76da38fdd6da4646411d5975fbe12be8247d6932a5e87b1a61e09384f7f4", size = 2012801, upload-time = "2026-11-04T16:34:27.588Z" },
 ]
-provides-extras = ["dev", "test"]
 
 [[package]]
 name = "certifi"
@@ -127,6 +128,9 @@ requires-dist = [
     { name = "grip-py", editable = "../grip-py" },
     { name = "pyrolyze", editable = "../pyrolyze" },
 ]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pyrolyze-qt6", editable = "../pyrolyze-qt6" }]
 
 [[package]]
 name = "h11"
@@ -238,6 +242,15 @@ requires-dist = [
     { name = "yidl-lifecycle", editable = "../yidl-lifecycle" },
 ]
 provides-extras = ["test"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pyrolyze-dearpygui", editable = "../pyrolyze-dearpygui" },
+    { name = "pyrolyze-qt6", editable = "../pyrolyze-qt6" },
+    { name = "pyrolyze-tk", editable = "../pyrolyze-tk" },
+    { name = "setuptools", specifier = ">=68" },
+    { name = "wheel" },
+]
 
 [[package]]
 name = "pyrolyze-qt6"
@@ -388,21 +401,16 @@ wheels = [
 
 [[package]]
 name = "yidl"
-version = "0.1.2"
-source = { editable = "../yidl" }
+version = "0.1.4"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "astichi" },
     { name = "lark" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "astichi", specifier = "==1.1.3" },
-    { name = "black", marker = "extra == 'dev'", specifier = "==26.3.1" },
-    { name = "lark", specifier = ">=1.1" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+sdist = { url = "https://files.pythonhosted.org/packages/c7/35/8ef3af663c7d3dbe66ea3f721db52562dc54a552fe14e657d5b8dd2522a6/yidl-0.1.4.tar.gz", hash = "sha256:9b0200e78134cd991d3cd9d53cb3352756d37b640f2c0d57d30173762b46b1a7", size = 931768, upload-time = "2026-11-04T21:24:58.713Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/93/a2/521f19c6b91e0df71883b485c58ad9b8dbbec7d685268c57d2a6ac45f0c6/yidl-0.1.4-py3-none-any.whl", hash = "sha256:518ab8f9f125d133f30866c6abbd5f9b96fc3da395c2e450ef3c357fe1193917", size = 139043, upload-time = "2026-11-04T21:24:57.357Z" },
 ]
-provides-extras = ["dev"]
 
 [[package]]
 name = "yidl-cache"
@@ -418,7 +426,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "yidl-lifecycle"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "../yidl-lifecycle" }
 dependencies = [
     { name = "astichi" },
@@ -429,11 +437,11 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "astichi", editable = "../astichi" },
+    { name = "astichi", specifier = "==1.1.5" },
     { name = "black", marker = "extra == 'dev'", specifier = "==26.3.1" },
     { name = "compat-sentinel", specifier = "==0.1.2" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
-    { name = "yidl", editable = "../yidl" },
+    { name = "yidl", specifier = "==0.1.4" },
     { name = "yidl-cache", editable = "../yidl-cache" },
 ]
 provides-extras = ["dev"]
