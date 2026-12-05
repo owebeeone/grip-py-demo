@@ -8,7 +8,7 @@ from functools import partial
 
 from PySide6.QtWidgets import QBoxLayout
 
-from grip_pyrolyze.core import use_grip
+from grip_pyrolyze import use_grip
 from pyrolyze.api import MISSING, keyed, pyrolyze
 from pyrolyze_qt6.generated_library import PySide6UiLibrary as Qt
 
