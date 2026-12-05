@@ -1,89 +1,111 @@
 # grip-py-demo
 
-`grip-py-demo` is a PySide6 desktop demo for [`grip-py`](../grip-py).
+Two Qt desktop demos of [GRIP for Python](../grip-py) (`grip-core-py`, import
+package `grip_core`), built on the same taps:
 
-It mirrors the same core demo surface as the React/Vue demos while keeping the Qt side intentionally simple: no reactive framework layer, just grip/drip subscriptions and explicit widget updates.
+- **`grip-py-demo`** (`src/grip_py_demo`): plain PySide6. Widgets subscribe to
+  drips and update themselves explicitly; there is no UI framework layer.
+- **`grip-pyrolyze-demo`** (`src/grip_pyrolyze_demo`): the same examples
+  written as [pyrolyze](../pyrolyze) components with
+  [`grip-pyrolyze`](../grip-pyrolyze) hooks, rendered by the
+  [`pyrolyze-qt6`](../pyrolyze-qt6) backend. It opens on an overview page and
+  adds an inspector dock that shows the live GRIP graph, the source of the
+  current page and its providers, and dumps the graph to JSON.
 
-## What This Demo Shows
+## What the demos show
 
-- Clock tab:
-  - Current time via a clock tap
-  - Counter controls
-  - Visibility edge case: clock hides when count is odd
-- Calculator tab:
-  - Calculator state stored in grips
-  - Button actions exposed as callable grips
-- Weather tab:
-  - Provider switching between `meteo` and `mock`
-  - Two independent location contexts (`A` and `B`)
-  - Real Open-Meteo path:
-    - Geocoding tap: location text -> lat/lng/label
-    - Weather tap: lat/lng -> weather metrics
+- **Clock**: a clock tap that follows the wall clock, and a counter. The clock
+  is shown only while the count is even, so its subscription comes and goes.
+  The pyrolyze demo also derives a slug and text statistics from an editable
+  description.
+- **Calculator**: the display value and the button actions (callable grips)
+  both come from one calculator tap.
+- **Weather**: two independent location columns (`A` and `B`) and a header
+  temperature. A shared provider choice switches every context between
+  `meteo` and `mock`:
+  - `meteo` geocodes the location, then fetches the weather from
+    [Open-Meteo](https://open-meteo.com/). Results are cached; a failed fetch
+    is retried a few seconds later.
+  - `mock` computes deterministic weather from the location name.
+- **Coins**: two independent markets, each with its own product (`BTC-USD`,
+  `ETH-USD`, `SOL-USD`, `DOGE-USD`) and price stream: `MockCoin` (local,
+  deterministic) or the public Coinbase and Binance websocket tickers. Live
+  feeds need network access and depend on the exchange being reachable.
 
 ## Requirements
 
-- Python `>=3.10`
-- [`grip-py`](../grip-py)
-- `PySide6>=6.6`
+- Python 3.12 or later
+- [uv](https://docs.astral.sh/uv/)
+- Dependencies, installed by uv: `grip-core-py[debug]`, `grip-pyrolyze`,
+  `pyrolyze`, `pyrolyze-qt6`, `PySide6>=6.6`, `httpx>=0.27` and
+  `websockets>=13`.
+
+`pyproject.toml` takes `grip-core-py`, `grip-pyrolyze`, `pyrolyze` and
+`pyrolyze-qt6` from the sibling checkouts (`../grip-py`, `../grip-pyrolyze`,
+`../pyrolyze`, `../pyrolyze-qt6`) as editable installs, so run these commands
+in this repository inside the GWZ workspace that holds those siblings.
 
 ## Install
 
-From the `grip-dev` workspace root:
+From the root of this repository:
 
 ```bash
-uv pip install -e ./grip-py -e ./grip-py-demo
+uv sync --locked
 ```
 
 ## Run
 
-Installed script:
-
 ```bash
-grip-py-demo
+uv run --locked grip-py-demo          # plain PySide6 demo
+uv run --locked grip-pyrolyze-demo    # pyrolyze demo
 ```
 
-Module mode (no script install required):
+Module mode works too: `uv run --locked python -m grip_py_demo.main` or
+`uv run --locked python -m grip_pyrolyze_demo.main`. `Ctrl-C` (`SIGINT`) shuts
+either app down cleanly.
+
+To run the pyrolyze demo on the latest PyPI releases of its dependencies
+instead of the sibling checkouts:
 
 ```bash
-PYTHONPATH=./grip-py-demo/src:./grip-py/src python -m grip_py_demo.main
+uv run scripts/run_pyrolyze_demo_pypi.py
 ```
 
-Direct file execution is also supported:
-
-```bash
-PYTHONPATH=./grip-py/src python ./grip-py-demo/src/grip_py_demo/main.py
-```
-
-Notes:
-- Use `:` to separate `PYTHONPATH` entries on macOS/Linux.
-- `Ctrl-C` (`SIGINT`) is handled for clean shutdown.
-
-## Run the Pyrolyze variant
-
-From this checkout in the GWZ workspace, use the matching local core and
-Qt 6 backend from the lockfile:
-
-```bash
-uv run --python 3.12 --locked grip-pyrolyze-demo
-```
-
-The Pyrolyze variant uses the standalone `pyrolyze-qt6` backend. The
-`grip-py-demo` command runs the original PySide6 application.
+The script keeps its own virtual environment in `.venv-pypi`; see its
+docstring for the details.
 
 ## Test
 
 ```bash
-cd grip-py-demo
-PYTHONPATH=src:../grip-py/src pytest -q
+uv run --locked --with pytest pytest -q
 ```
 
-## Project Layout
+On a machine without a display, set `QT_QPA_PLATFORM=offscreen` (the test
+suite defaults to it). The tests stub the Open-Meteo calls and refuse to open
+real HTTP clients, so they need no network access.
 
-- `src/grip_py_demo/grips.py`: demo grip catalog
-- `src/grip_py_demo/demo_runtime.py`: runtime orchestration and test-facing API
-- `src/grip_py_demo/controller.py`: drip subscriptions -> UI invalidation bridge
-- `src/grip_py_demo/ui.py`: PySide6 widget tree and per-section updates
-- `src/grip_py_demo/taps.py`: clock, calculator, and mock weather taps
-- `src/grip_py_demo/openmeteo_taps.py`: real geocode/weather taps for Open-Meteo
-- `src/grip_py_demo/main.py`: application entrypoint
-- `tests/`: runtime, UI, entrypoint, and weather mapping tests
+## Project layout
+
+- `src/grip_py_demo/shared/`: code both apps use
+  - `taps.py`: clock, calculator and formula (`mock`) weather taps
+  - `openmeteo_taps.py`: Open-Meteo geocoding and weather taps
+  - `cointaps.py`: MockCoin, Coinbase and Binance stream taps
+  - `constants.py`: the weather location list
+- `src/grip_py_demo/`: plain PySide6 demo
+  - `grips.py`: grip catalog in the app's own registry
+  - `demo_runtime.py`: runtime wiring and the test-facing API
+  - `controller.py`: drip subscriptions to UI change signals
+  - `ui.py`: widget tree and per-section updates
+  - `main.py`: entry point
+- `src/grip_pyrolyze_demo/`: pyrolyze demo
+  - `grips.py`: grip catalog in the `grip-pyrolyze` default registry
+  - `demo_runtime.py`: runtime wiring and the test-facing API
+  - `coin_scopes.py`: per-visit matching contexts for the Coins page
+  - `description.py`: description slug and statistics taps
+  - `ui.py`: pyrolyze components for every page
+  - `editors.py`: keeps line-edit drafts while values update
+  - `inspection.py`, `source_view.py`: the inspector dock
+  - `guides.py`: overview page text
+  - `main.py`: entry point and Qt host
+- `scripts/run_pyrolyze_demo_pypi.py`: runs the pyrolyze demo on PyPI releases
+- `tests/`: runtime, UI, tap and entry-point tests for both apps
