@@ -41,7 +41,7 @@ class WeatherSnapshot:
 
 
 class DemoRuntime:
-    """High-level API around grip-py runtime used by tests and UI."""
+    """High-level API around the grip-core-py runtime used by tests and UI."""
 
     location_options = LOCATION_OPTIONS
 

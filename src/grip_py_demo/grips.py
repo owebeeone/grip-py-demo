@@ -26,7 +26,7 @@ class DemoGrips:
     PAGE_SIZE: Grip[int] = REGISTRY.add("PageSize", 50)
     DESCRIPTION: Grip[str] = REGISTRY.add(
         "Description",
-        "PySide6 demo using grip-py with manual refresh",
+        "PySide6 demo using GRIP with manual refresh",
     )
     COUNT: Grip[int] = REGISTRY.add("Count", 1)
     CALC_DISPLAY: Grip[str] = REGISTRY.add("CalcDisplay", "0")

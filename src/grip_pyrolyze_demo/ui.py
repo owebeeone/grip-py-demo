@@ -1,5 +1,5 @@
 #@pyrolyze
-"""PyRolyze UI for the grip-py demo runtime."""
+"""PyRolyze UI for the GRIP demo runtime."""
 
 from __future__ import annotations
 
