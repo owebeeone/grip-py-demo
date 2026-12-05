@@ -1,4 +1,4 @@
-"""Coin stream taps for grip-py-demo."""
+"""Coin stream taps shared by both demo apps."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import time
 from collections.abc import AsyncIterable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from grip_core import (
     AsyncStreamRetryConfig,
@@ -21,7 +21,10 @@ from grip_core import (
     create_async_stream_multi_tap,
 )
 
-from .grips import CoinGrips
+CoinSource = Literal["mock", "coinbase", "binance"]
+
+# The app's `CoinGrips` catalog class.
+CoinCatalog = Any
 
 try:
     import websockets
@@ -40,10 +43,10 @@ class CoinTick:
 
 
 COIN_PRODUCTS = ("BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD")
-COIN_SOURCES = ("mock", "coinbase", "binance")
+COIN_SOURCES: tuple[CoinSource, ...] = ("mock", "coinbase", "binance")
 
 
-def create_mock_coin_tap(grips: type[CoinGrips]) -> Tap:
+def create_mock_coin_tap(grips: CoinCatalog) -> Tap:
     """Create deterministic local coin stream tap."""
     return _create_coin_stream_tap(
         grips,
@@ -53,7 +56,7 @@ def create_mock_coin_tap(grips: type[CoinGrips]) -> Tap:
     )
 
 
-def create_unavailable_coin_tap(grips: type[CoinGrips], *, exchange: str) -> Tap:
+def create_unavailable_coin_tap(grips: CoinCatalog, *, exchange: str) -> Tap:
     """Create provider placeholder for demo providers without Python websocket deps."""
     return _create_coin_stream_tap(
         grips,
@@ -63,7 +66,7 @@ def create_unavailable_coin_tap(grips: type[CoinGrips], *, exchange: str) -> Tap
     )
 
 
-def create_coinbase_coin_tap(grips: type[CoinGrips]) -> Tap:
+def create_coinbase_coin_tap(grips: CoinCatalog) -> Tap:
     """Create Coinbase public ticker websocket tap."""
     return _create_coin_stream_tap(
         grips,
@@ -73,7 +76,7 @@ def create_coinbase_coin_tap(grips: type[CoinGrips]) -> Tap:
     )
 
 
-def create_binance_coin_tap(grips: type[CoinGrips]) -> Tap:
+def create_binance_coin_tap(grips: CoinCatalog) -> Tap:
     """Create Binance public ticker websocket tap."""
     return _create_coin_stream_tap(
         grips,
@@ -84,7 +87,7 @@ def create_binance_coin_tap(grips: type[CoinGrips]) -> Tap:
 
 
 def _create_coin_stream_tap(
-    grips: type[CoinGrips],
+    grips: CoinCatalog,
     *,
     exchange: str,
     stream,
@@ -248,12 +251,12 @@ async def _binance_stream(
             )
 
 
-def _product_from_params(params: AsyncStreamTapParams, grips: type[CoinGrips]) -> str | None:
+def _product_from_params(params: AsyncStreamTapParams, grips: CoinCatalog) -> str | None:
     value = params.destination_params.get(grips.COIN_PRODUCT)
     return str(value).strip().upper() if value else None
 
 
-def _updates_for_tick(grips: type[CoinGrips], tick: CoinTick) -> dict[Grip[Any], Any]:
+def _updates_for_tick(grips: CoinCatalog, tick: CoinTick) -> dict[Grip[Any], Any]:
     return {
         grips.COIN_PRICE_USD: tick.price_usd,
         grips.COIN_VOLUME: tick.volume,
@@ -263,7 +266,7 @@ def _updates_for_tick(grips: type[CoinGrips], tick: CoinTick) -> dict[Grip[Any],
     }
 
 
-def _reset_updates(grips: type[CoinGrips]) -> dict[Grip[Any], Any]:
+def _reset_updates(grips: CoinCatalog) -> dict[Grip[Any], Any]:
     return {
         grips.COIN_PRICE_USD: None,
         grips.COIN_VOLUME: None,
@@ -330,7 +333,7 @@ class MockCoinTapFactory:
 
     provides: tuple[Grip[Any], ...]
 
-    def __init__(self, grips: type[CoinGrips]) -> None:
+    def __init__(self, grips: CoinCatalog) -> None:
         self._grips = grips
         self.provides = (
             grips.COIN_PRICE_USD,
@@ -349,7 +352,7 @@ class UnavailableCoinTapFactory:
 
     provides: tuple[Grip[Any], ...]
 
-    def __init__(self, grips: type[CoinGrips], *, exchange: str) -> None:
+    def __init__(self, grips: CoinCatalog, *, exchange: str) -> None:
         self._grips = grips
         self._exchange = exchange
         self.provides = (
@@ -369,7 +372,7 @@ class CoinbaseCoinTapFactory:
 
     provides: tuple[Grip[Any], ...]
 
-    def __init__(self, grips: type[CoinGrips]) -> None:
+    def __init__(self, grips: CoinCatalog) -> None:
         self._grips = grips
         self.provides = (
             grips.COIN_PRICE_USD,
@@ -388,7 +391,7 @@ class BinanceCoinTapFactory:
 
     provides: tuple[Grip[Any], ...]
 
-    def __init__(self, grips: type[CoinGrips]) -> None:
+    def __init__(self, grips: CoinCatalog) -> None:
         self._grips = grips
         self.provides = (
             grips.COIN_PRICE_USD,

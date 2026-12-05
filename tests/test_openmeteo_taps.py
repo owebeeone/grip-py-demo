@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from grip_py_demo.openmeteo_taps import parse_geocode_payload, parse_weather_payload
+from grip_py_demo.shared.openmeteo_taps import parse_geocode_payload, parse_weather_payload
 
 
 def test_parse_geocode_payload_uses_first_result() -> None:

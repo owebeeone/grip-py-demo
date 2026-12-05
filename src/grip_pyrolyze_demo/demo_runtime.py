@@ -17,14 +17,14 @@ from grip_core import (
     with_one_of,
 )
 
+from grip_py_demo.shared.constants import LOCATION_OPTIONS
+from grip_py_demo.shared.openmeteo_taps import LocationToGeoTap, OpenMeteoWeatherTap
+from grip_py_demo.shared.taps import CalculatorTap, ClockTap, FormulaWeatherTap
 from grip_pyrolyze import GRIP_DEFAULT_REGISTRY, use_grip_child_context
 
 from .coin_scopes import CoinScopes
-from .constants import LOCATION_OPTIONS
 from .description import configure_description
 from .grips import DemoGrips, ProviderName, TabName, WeatherGrips
-from .openmeteo_taps import LocationToGeoTap, OpenMeteoWeatherTap
-from .taps import CalculatorTap, ClockTap, FormulaWeatherTap
 
 
 @dataclass(frozen=True, slots=True)

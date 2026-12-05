@@ -2,13 +2,14 @@
 
 from grip_core import GripContext, MatchingContext, QueryBinding, create_atom_value_tap, with_one_of
 
-from grip_py_demo.cointaps import (
+from grip_py_demo.shared.cointaps import (
     BinanceCoinTapFactory,
     COIN_PRODUCTS,
     CoinbaseCoinTapFactory,
     MockCoinTapFactory,
 )
-from grip_py_demo.grips import CoinGrips
+
+from .grips import CoinGrips
 
 
 _PROVIDERS = (

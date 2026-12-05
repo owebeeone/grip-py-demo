@@ -17,17 +17,17 @@ from grip_core import (
     with_one_of,
 )
 
-from .constants import LOCATION_OPTIONS
-from .cointaps import (
+from .grips import CoinGrips, CoinSource, DemoGrips, ProviderName, REGISTRY, TabName, WeatherGrips
+from .shared.cointaps import (
     BinanceCoinTapFactory,
     COIN_PRODUCTS,
     COIN_SOURCES,
     CoinbaseCoinTapFactory,
     MockCoinTapFactory,
 )
-from .grips import CoinGrips, CoinSource, DemoGrips, ProviderName, REGISTRY, TabName, WeatherGrips
-from .openmeteo_taps import LocationToGeoTap, OpenMeteoWeatherTap
-from .taps import CalculatorTap, ClockTap, FormulaWeatherTap
+from .shared.constants import LOCATION_OPTIONS
+from .shared.openmeteo_taps import LocationToGeoTap, OpenMeteoWeatherTap
+from .shared.taps import CalculatorTap, ClockTap, FormulaWeatherTap
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +70,7 @@ class DemoRuntime:
         self.main_context = self.grok.main_presentation_context
 
         self.clock_tap = ClockTap(self.grips, initial_time=initial_time)
+        self._wall_clock = initial_time is None
         self.count_tap = create_atom_value_tap(self.grips.COUNT, initial=1)
         self.tab_tap = create_atom_value_tap(self.grips.CURRENT_TAB, initial="clock")
         self.page_size_tap = create_atom_value_tap(self.grips.PAGE_SIZE, initial=50)
@@ -357,7 +358,12 @@ class DemoRuntime:
             self.get_coin_snapshot(column)
 
     def tick(self) -> None:
-        self.tick_clock(1)
+        # A timer tick is not exactly one second, so follow the wall clock
+        # unless the runtime was started at a fixed time.
+        if self._wall_clock:
+            self.clock_tap.set_time(datetime.now())
+        else:
+            self.tick_clock(1)
         self.tick_weather(1)
         self.tick_coins()
 

@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 @pytest.fixture(autouse=True)
 def _stub_openmeteo_http(monkeypatch: pytest.MonkeyPatch) -> None:
-    from grip_py_demo import openmeteo_taps
+    from grip_py_demo.shared import openmeteo_taps
 
     async def fake_geocode(location: str, *, timeout_s: float = 5.0):
         _ = timeout_s

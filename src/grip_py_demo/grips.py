@@ -8,9 +8,10 @@ from typing import Literal
 
 from grip_core import Grip, GripRegistry
 
+from .shared.cointaps import CoinSource
+from .shared.taps import ProviderName
+
 TabName = Literal["clock", "calc", "weather", "coins"]
-ProviderName = Literal["meteo", "mock"]
-CoinSource = Literal["mock", "coinbase", "binance"]
 
 REGISTRY = GripRegistry()
 

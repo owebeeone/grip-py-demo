@@ -1,21 +1,25 @@
-"""Tap implementations for grip-py-demo."""
+"""Clock, calculator and formula weather taps shared by both demo apps."""
 
 from __future__ import annotations
 
 import ast
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from grip_core import BaseTap, GripContext, MultiAtomValueTap
 
-from .grips import DemoGrips, ProviderName, WeatherGrips
+ProviderName = Literal["meteo", "mock"]
+
+# Taps receive the app's grip catalog class; both apps use the same attribute
+# names (`DemoGrips.CURRENT_TIME`, `WeatherGrips.WEATHER_TEMP_C`, ...).
+GripCatalog = Any
 
 
 class ClockTap(BaseTap):
     """Simple clock tap advanced by the host application timer."""
 
-    def __init__(self, grips: type[DemoGrips], *, initial_time: datetime | None = None):
+    def __init__(self, grips: GripCatalog, *, initial_time: datetime | None = None):
         super().__init__(provides=(grips.CURRENT_TIME,))
         self._grips = grips
         self._current = (initial_time or datetime.now()).replace(microsecond=0)
@@ -46,7 +50,7 @@ class CalculatorTap(MultiAtomValueTap):
         ast.USub: lambda a: -a,
     }
 
-    def __init__(self, grips: type[DemoGrips]):
+    def __init__(self, grips: GripCatalog):
         self._grips = grips
         super().__init__(
             {
@@ -147,7 +151,7 @@ class FormulaWeatherTap(BaseTap):
 
     def __init__(
         self,
-        weather_grips: type[WeatherGrips],
+        weather_grips: GripCatalog,
         *,
         provider: ProviderName,
         include_geo_label: bool = False,

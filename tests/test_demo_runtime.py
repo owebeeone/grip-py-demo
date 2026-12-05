@@ -1,4 +1,5 @@
 import time
+from datetime import datetime
 
 from grip_py_demo.demo_runtime import DemoRuntime
 from grip_py_demo.grips import CoinGrips, DemoGrips, REGISTRY, WeatherGrips
@@ -50,6 +51,19 @@ def test_clock_visibility_follows_counter_parity() -> None:
     runtime.decrement_count()
     assert runtime.get_count() == 1
     assert runtime.is_clock_visible() is False
+
+
+def test_clock_follows_the_wall_clock_unless_started_at_a_fixed_time() -> None:
+    fixed = DemoRuntime(initial_time=datetime(2001, 2, 3, 4, 5, 6))
+    fixed.tick()
+    assert fixed.get_time() == datetime(2001, 2, 3, 4, 5, 7)
+
+    live = DemoRuntime()
+    live.clock_tap.set_time(datetime(2001, 2, 3, 4, 5, 6))
+    live.tick()
+    assert abs((live.get_time() - datetime.now()).total_seconds()) < 5
+    fixed.close()
+    live.close()
 
 
 def test_calculator_supports_success_failure_and_clear() -> None:
@@ -106,7 +120,7 @@ def test_weather_provider_switch_and_location_updates() -> None:
 
 
 def test_default_meteo_provider_uses_real_taps_with_http_stubs(monkeypatch) -> None:
-    from grip_py_demo import openmeteo_taps
+    from grip_py_demo.shared import openmeteo_taps
 
     async def fake_geocode(_location: str, *, timeout_s: float = 5.0):
         _ = timeout_s
@@ -168,7 +182,7 @@ def test_read_uses_cached_drip_without_requery(monkeypatch) -> None:
 
 
 def test_meteo_reads_do_not_block_on_slow_network(monkeypatch) -> None:
-    from grip_py_demo import openmeteo_taps
+    from grip_py_demo.shared import openmeteo_taps
 
     async def slow_geocode(_location: str, *, timeout_s: float = 5.0):
         _ = timeout_s

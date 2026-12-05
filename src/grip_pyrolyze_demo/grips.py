@@ -7,11 +7,12 @@ from datetime import datetime
 from typing import Literal
 
 from grip_core import Grip
+from grip_py_demo.shared.cointaps import CoinSource
+from grip_py_demo.shared.taps import ProviderName
 from grip_pyrolyze import define_grip
 
 ExampleTab = Literal["clock", "calc", "weather", "coins"]
 TabName = Literal["overview", "clock", "calc", "weather", "coins"]
-ProviderName = Literal["meteo", "mock"]
 
 
 class DemoGrips:
@@ -103,3 +104,24 @@ class WeatherGrips:
         value_type=float,
     )
     GEO_LABEL: Grip[str] = define_grip("Geo.Label", "")
+
+
+class CoinGrips:
+    """Coin stream grips defined once as class-level constants."""
+
+    COIN_SOURCE: Grip[CoinSource] = define_grip("Coin.Source", "mock")
+    COIN_PRODUCT: Grip[str] = define_grip("Coin.Product", "BTC-USD")
+    COIN_PRICE_USD: Grip[float | None] = define_grip(
+        "Coin.PriceUsd",
+        value_type=float,
+    )
+    COIN_VOLUME: Grip[float | None] = define_grip(
+        "Coin.Volume",
+        value_type=float,
+    )
+    COIN_EXCHANGE: Grip[str] = define_grip("Coin.Exchange", "")
+    COIN_STATUS: Grip[str] = define_grip("Coin.Status", "idle")
+    COIN_UPDATED_AT: Grip[datetime | None] = define_grip(
+        "Coin.UpdatedAt",
+        value_type=datetime,
+    )

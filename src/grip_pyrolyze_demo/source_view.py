@@ -13,19 +13,20 @@ _UI_FUNCTIONS = {
     "weather": ("weather_panel", "weather_column"),
     "coins": ("coin_panel", "coin_column", "_coin_price"),
 }
+_SHARED = "grip_py_demo.shared"
 _PROVIDERS = {
     "overview": (("grip_pyrolyze_demo", "guides.py", ()),),
     "clock": (
-        ("grip_pyrolyze_demo", "taps.py", ("ClockTap",)),
+        (_SHARED, "taps.py", ("ClockTap",)),
         ("grip_pyrolyze_demo", "description.py", ()),
         ("grip_pyrolyze_demo", "editors.py", ()),
     ),
-    "calc": (("grip_pyrolyze_demo", "taps.py", ("CalculatorTap", "_format_number")),),
+    "calc": ((_SHARED, "taps.py", ("CalculatorTap", "_format_number")),),
     "weather": (
-        ("grip_pyrolyze_demo", "openmeteo_taps.py", ()),
-        ("grip_pyrolyze_demo", "taps.py", ("FormulaWeatherTap", "compute_weather_metrics")),
+        (_SHARED, "openmeteo_taps.py", ()),
+        (_SHARED, "taps.py", ("FormulaWeatherTap", "compute_weather_metrics")),
     ),
-    "coins": (("grip_pyrolyze_demo", "coin_scopes.py", ()), ("grip_py_demo", "cointaps.py", ())),
+    "coins": (("grip_pyrolyze_demo", "coin_scopes.py", ()), (_SHARED, "cointaps.py", ())),
 }
 
 
@@ -45,6 +46,6 @@ def _source(package: str, name: str, definitions: tuple[str, ...]) -> str:
 def page_source(tab: TabName) -> str:
     sources = (("grip_pyrolyze_demo", "ui.py", _UI_FUNCTIONS[tab]), *_PROVIDERS[tab])
     return "\n\n".join(
-        f"# {package}/{name}\n{_source(package, name, definitions)}"
+        f"# {package.replace('.', '/')}/{name}\n{_source(package, name, definitions)}"
         for package, name, definitions in sources
     )

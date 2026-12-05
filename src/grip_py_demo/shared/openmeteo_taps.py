@@ -1,4 +1,4 @@
-"""Open-Meteo geocoding and weather taps for grip-py-demo."""
+"""Open-Meteo geocoding and weather taps shared by both demo apps."""
 
 from __future__ import annotations
 
@@ -14,7 +14,8 @@ from urllib.parse import quote
 import httpx
 from grip_core import BaseTap, GripContext
 
-from .grips import WeatherGrips
+# The app's `WeatherGrips` catalog class.
+WeatherCatalog = Any
 
 
 async def fetch_geocode_json_async(location: str, *, timeout_s: float = 5.0) -> dict[str, Any]:
@@ -210,13 +211,23 @@ class _AsyncWorker:
         return asyncio.run_coroutine_threadsafe(coroutine, self._loop)
 
 
-_ASYNC_WORKER = _AsyncWorker()
+_ASYNC_WORKER: _AsyncWorker | None = None
+_ASYNC_WORKER_LOCK = threading.Lock()
+
+
+def _async_worker() -> _AsyncWorker:
+    """Start the shared fetch loop on first use rather than at import."""
+    global _ASYNC_WORKER
+    with _ASYNC_WORKER_LOCK:
+        if _ASYNC_WORKER is None:
+            _ASYNC_WORKER = _AsyncWorker()
+        return _ASYNC_WORKER
 
 
 class LocationToGeoTap(BaseTap):
     """Resolve `Weather.Location` into geo coordinates + display label."""
 
-    def __init__(self, weather_grips: type[WeatherGrips], *, cache_ttl_s: int = 30 * 60):
+    def __init__(self, weather_grips: WeatherCatalog, *, cache_ttl_s: int = 30 * 60):
         super().__init__(
             provides=(
                 weather_grips.GEO_LAT,
@@ -228,7 +239,7 @@ class LocationToGeoTap(BaseTap):
         self._grips = weather_grips
         self._cache_ttl_s = cache_ttl_s
         self._cache: dict[str, _CacheEntry] = {}
-        self._worker = _ASYNC_WORKER
+        self._worker = _async_worker()
         self._inflight: dict[str, Future[tuple[float | None, float | None, str]]] = {}
         self._completed: queue.SimpleQueue[tuple[str, float | None, float | None, str]] = (
             queue.SimpleQueue()
@@ -326,7 +337,7 @@ class LocationToGeoTap(BaseTap):
 class OpenMeteoWeatherTap(BaseTap):
     """Fetch live weather using destination geo coordinates."""
 
-    def __init__(self, weather_grips: type[WeatherGrips], *, cache_ttl_s: int = 10 * 60):
+    def __init__(self, weather_grips: WeatherCatalog, *, cache_ttl_s: int = 10 * 60):
         super().__init__(
             provides=(
                 weather_grips.WEATHER_TEMP_C,
@@ -342,7 +353,7 @@ class OpenMeteoWeatherTap(BaseTap):
         self._grips = weather_grips
         self._cache_ttl_s = cache_ttl_s
         self._cache: dict[str, _CacheEntry] = {}
-        self._worker = _ASYNC_WORKER
+        self._worker = _async_worker()
         self._inflight: dict[str, Future[dict[str, Any]]] = {}
         self._completed: queue.SimpleQueue[tuple[str, dict[str, Any]]] = queue.SimpleQueue()
 
@@ -420,7 +431,7 @@ class OpenMeteoWeatherTap(BaseTap):
             self._cache[key] = _CacheEntry(value=mapped, expires_at=now + self._cache_ttl_s)
 
 
-def _weather_defaults(grips: type[WeatherGrips]) -> dict[Any, Any]:
+def _weather_defaults(grips: WeatherCatalog) -> dict[Any, Any]:
     mapped = _weather_payload_defaults()
     return {
         grips.WEATHER_TEMP_C: mapped["temp_c"],
