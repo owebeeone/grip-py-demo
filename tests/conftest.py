@@ -8,7 +8,27 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 @pytest.fixture(autouse=True)
+def real_http_requests(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Block real HTTP from tests; returns a record of each attempt.
+
+    The guard sits on client construction rather than `send`, because
+    building a real client (proxy and certificate setup) can take seconds.
+    """
+    import httpx
+
+    attempted: list[str] = []
+
+    def refuse(_client, *_args, **_kwargs) -> None:
+        attempted.append("httpx.AsyncClient")
+        raise httpx.ConnectError("tests must not make real HTTP requests")
+
+    monkeypatch.setattr(httpx.AsyncClient, "__init__", refuse)
+    return attempted
+
+
+@pytest.fixture(autouse=True)
 def _stub_openmeteo_http(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Both apps fetch through this one shared module.
     from grip_py_demo.shared import openmeteo_taps
 
     async def fake_geocode(location: str, *, timeout_s: float = 5.0):
