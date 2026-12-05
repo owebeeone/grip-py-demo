@@ -13,7 +13,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
 from pyrolyze_qt6.native_host import create_host, reconcile_window_content
 from pyrolyze.runtime import AppContextKey, AppContextStore, RenderContext, dirtyof
 
-from grip_pyrolyze import GRIP_PYROLYZE_SESSION_KEY, GripPyrolyzeSession
+from grip_pyrolyze import install_grip_session
 
 if __package__ in {None, ""}:
     src_root = Path(__file__).resolve().parents[1]
@@ -32,13 +32,7 @@ else:
 
 def _build_app_context_store(runtime: DemoRuntime, host_app: object | None) -> AppContextStore:
     store = AppContextStore(host_app=host_app)
-    store._values[GRIP_PYROLYZE_SESSION_KEY] = GripPyrolyzeSession(
-        grok=runtime.grok,
-        main_home_context=runtime.grok.main_home_context,
-        main_presentation_context=runtime.main_context,
-        host_app=host_app,
-    )
-    store._creation_order.append(GRIP_PYROLYZE_SESSION_KEY)
+    install_grip_session(store, runtime.grok, main_presentation_context=runtime.main_context)
     return store
 
 
