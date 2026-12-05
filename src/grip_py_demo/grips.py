@@ -6,7 +6,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Literal
 
-from grip_py import Grip, GripRegistry
+from grip_core import Grip, GripRegistry
 
 TabName = Literal["clock", "calc", "weather", "coins"]
 ProviderName = Literal["meteo", "mock"]

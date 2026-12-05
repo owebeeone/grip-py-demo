@@ -7,7 +7,7 @@ from datetime import datetime
 import re
 from typing import Any, cast
 
-from grip_py import (
+from grip_core import (
     Drip,
     GripContext,
     Grok,

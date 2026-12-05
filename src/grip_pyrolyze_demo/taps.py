@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from grip_py import BaseTap, GripContext, MultiAtomValueTap
+from grip_core import BaseTap, GripContext, MultiAtomValueTap
 
 from .grips import DemoGrips, ProviderName, WeatherGrips
 

@@ -12,7 +12,7 @@ from typing import Any
 from urllib.parse import quote
 
 import httpx
-from grip_py import BaseTap, GripContext
+from grip_core import BaseTap, GripContext
 
 from .grips import WeatherGrips
 

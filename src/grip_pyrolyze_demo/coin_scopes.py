@@ -1,6 +1,6 @@
 """Independent matching contexts for the existing Grip coin providers."""
 
-from grip_py import GripContext, MatchingContext, QueryBinding, create_atom_value_tap, with_one_of
+from grip_core import GripContext, MatchingContext, QueryBinding, create_atom_value_tap, with_one_of
 
 from grip_py_demo.cointaps import (
     BinanceCoinTapFactory,

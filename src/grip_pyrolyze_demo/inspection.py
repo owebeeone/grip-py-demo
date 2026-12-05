@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QToolBar,
 )
 
-from grip_py.debug.qt import GripGraphView
+from grip_core.debug.qt import GripGraphView
 
 from .demo_runtime import DemoRuntime
 from .grips import TabName

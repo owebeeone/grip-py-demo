@@ -216,7 +216,7 @@ def test_meteo_reads_do_not_block_on_slow_network(monkeypatch) -> None:
 def test_coin_stream_contexts_are_independent_and_provider_selectable(monkeypatch) -> None:
     import asyncio
 
-    from grip_py import create_async_stream_multi_tap
+    from grip_core import create_async_stream_multi_tap
     from grip_py_demo import demo_runtime as demo_runtime_module
 
     class FakeBinanceFactory:

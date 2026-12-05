@@ -2,7 +2,7 @@
 
 import re
 
-from grip_py import GripContext, create_atom_value_tap, create_function_tap
+from grip_core import GripContext, create_atom_value_tap, create_function_tap
 
 from .grips import DemoGrips
 

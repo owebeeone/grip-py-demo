@@ -69,7 +69,7 @@ wheels = [
 ]
 
 [[package]]
-name = "grip-py"
+name = "grip-core-py"
 version = "0.1.0"
 source = { editable = "../grip-py" }
 
@@ -87,7 +87,7 @@ name = "grip-py-demo"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "grip-py", extra = ["debug"] },
+    { name = "grip-core-py", extra = ["debug"] },
     { name = "grip-pyrolyze" },
     { name = "httpx" },
     { name = "pyrolyze" },
@@ -103,7 +103,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "grip-py", extras = ["debug"], editable = "../grip-py" },
+    { name = "grip-core-py", extras = ["debug"], editable = "../grip-py" },
     { name = "grip-pyrolyze", editable = "../grip-pyrolyze" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "pyrolyze", editable = "../pyrolyze" },
@@ -119,13 +119,13 @@ name = "grip-pyrolyze"
 version = "0.1.0"
 source = { editable = "../grip-pyrolyze" }
 dependencies = [
-    { name = "grip-py" },
+    { name = "grip-core-py" },
     { name = "pyrolyze" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "grip-py", editable = "../grip-py" },
+    { name = "grip-core-py", editable = "../grip-py" },
     { name = "pyrolyze", editable = "../pyrolyze" },
 ]
 
@@ -254,7 +254,7 @@ dev = [
 
 [[package]]
 name = "pyrolyze-qt6"
-version = "0.0.0+backends.split"
+version = "0.1.0rc1"
 source = { editable = "../pyrolyze-qt6" }
 dependencies = [
     { name = "pyrolyze" },

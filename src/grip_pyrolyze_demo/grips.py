@@ -6,7 +6,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Literal
 
-from grip_py import Grip
+from grip_core import Grip
 from grip_pyrolyze import define_grip
 
 ExampleTab = Literal["clock", "calc", "weather", "coins"]

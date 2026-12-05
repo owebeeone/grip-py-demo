@@ -52,7 +52,7 @@ the Qt presentation if they need separate changes to stay reviewable.
 
 Grip Py owns the snapshot model and optional Qt viewer. The model can be used
 without a GUI dependency. A downstream application can embed
-`grip_py.debug.qt.GripGraphView` or run it as a separate Qt window with its
+`grip_core.debug.qt.GripGraphView` or run it as a separate Qt window with its
 own in-process Grip runtime. The demo owns its inspector toolbar, source
 view, and integration with the retained example layout.
 

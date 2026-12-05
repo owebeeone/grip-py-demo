@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from grip_py import (
+from grip_core import (
     Drip,
     GripContext,
     Grok,
