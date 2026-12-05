@@ -6,6 +6,7 @@ import asyncio
 import queue
 import threading
 import time
+from collections.abc import Callable, Coroutine
 from concurrent.futures import Future
 from dataclasses import dataclass
 from typing import Any
@@ -224,26 +225,27 @@ def _async_worker() -> _AsyncWorker:
         return _ASYNC_WORKER
 
 
-class LocationToGeoTap(BaseTap):
-    """Resolve `Weather.Location` into geo coordinates + display label."""
+FAILED_FETCH_RETRY_S = 5.0
+"""Seconds to wait before fetching again after a failed fetch."""
 
-    def __init__(self, weather_grips: WeatherCatalog, *, cache_ttl_s: int = 30 * 60):
-        super().__init__(
-            provides=(
-                weather_grips.GEO_LAT,
-                weather_grips.GEO_LNG,
-                weather_grips.GEO_LABEL,
-            ),
-            destination_param_grips=(weather_grips.WEATHER_LOCATION,),
-        )
-        self._grips = weather_grips
+
+class _CachingFetchTap(BaseTap):
+    """Publish per-destination values from background fetches cached by request key.
+
+    Only successful fetches are cached. A failed fetch is retried after
+    `FAILED_FETCH_RETRY_S` while the last good value, if any, stays
+    published; a fetch cancelled on detach is dropped.
+    """
+
+    def __init__(self, *, provides: tuple[Any, ...], destination_param_grips: tuple[Any, ...], cache_ttl_s: float):
+        super().__init__(provides=provides, destination_param_grips=destination_param_grips)
         self._cache_ttl_s = cache_ttl_s
+        self._failure_retry_s = FAILED_FETCH_RETRY_S
         self._cache: dict[str, _CacheEntry] = {}
+        self._failed_until: dict[str, float] = {}
         self._worker = _async_worker()
-        self._inflight: dict[str, Future[tuple[float | None, float | None, str]]] = {}
-        self._completed: queue.SimpleQueue[tuple[str, float | None, float | None, str]] = (
-            queue.SimpleQueue()
-        )
+        self._inflight: dict[str, Future[dict[str, Any]]] = {}
+        self._completed: queue.SimpleQueue[tuple[str, Future[dict[str, Any]]]] = queue.SimpleQueue()
 
     def on_detach(self) -> None:
         for future in tuple(self._inflight.values()):
@@ -266,6 +268,57 @@ class LocationToGeoTap(BaseTap):
             self.publish(self._updates_for(ctx), dest_context=ctx)
 
     def _updates_for(self, context: GripContext) -> dict[Any, Any]:
+        raise NotImplementedError
+
+    def _lookup(self, key: str, fetch: Callable[[], Coroutine[Any, Any, dict[str, Any]]]) -> dict[str, Any] | None:
+        """Return the cached value for `key`, fetching it again when it is missing or expired."""
+        now = time.time()
+        cached = self._cache.get(key)
+        if cached is not None and cached.expires_at > now:
+            return cached.value
+        if key not in self._inflight and self._failed_until.get(key, 0.0) <= now:
+            self._start_fetch(key, fetch())
+        return cached.value if cached is not None else None
+
+    def _start_fetch(self, key: str, coroutine: Coroutine[Any, Any, dict[str, Any]]) -> None:
+        future = self._worker.submit(coroutine)
+        self._inflight[key] = future
+        future.add_done_callback(lambda done: self._completed.put((key, done)))
+
+    def _drain_completed_fetches(self) -> None:
+        now = time.time()
+        while True:
+            try:
+                key, future = self._completed.get_nowait()
+            except queue.Empty:
+                break
+            if self._inflight.get(key) is future:
+                del self._inflight[key]
+            if future.cancelled():
+                continue
+            if future.exception() is not None:
+                self._failed_until[key] = now + self._failure_retry_s
+                continue
+            self._failed_until.pop(key, None)
+            self._cache[key] = _CacheEntry(value=future.result(), expires_at=now + self._cache_ttl_s)
+
+
+class LocationToGeoTap(_CachingFetchTap):
+    """Resolve `Weather.Location` into geo coordinates + display label."""
+
+    def __init__(self, weather_grips: WeatherCatalog, *, cache_ttl_s: int = 30 * 60):
+        super().__init__(
+            provides=(
+                weather_grips.GEO_LAT,
+                weather_grips.GEO_LNG,
+                weather_grips.GEO_LABEL,
+            ),
+            destination_param_grips=(weather_grips.WEATHER_LOCATION,),
+            cache_ttl_s=cache_ttl_s,
+        )
+        self._grips = weather_grips
+
+    def _updates_for(self, context: GripContext) -> dict[Any, Any]:
         location = str(
             self.get_destination_param_value(context, self._grips.WEATHER_LOCATION) or ""
         ).strip()
@@ -276,65 +329,22 @@ class LocationToGeoTap(BaseTap):
                 self._grips.GEO_LABEL: "",
             }
 
-        key = location.lower()
-        now = time.time()
-        cached = self._cache.get(key)
-        if cached is not None and cached.expires_at > now:
-            data = cached.value
-            return {
-                self._grips.GEO_LAT: data["lat"],
-                self._grips.GEO_LNG: data["lng"],
-                self._grips.GEO_LABEL: data["label"],
-            }
-
-        if key not in self._inflight:
-            self._start_fetch(key, location)
-            if cached is not None:
-                stale = cached.value
-                return {
-                    self._grips.GEO_LAT: stale["lat"],
-                    self._grips.GEO_LNG: stale["lng"],
-                    self._grips.GEO_LABEL: stale["label"],
-                }
-
+        data = self._lookup(location.lower(), lambda: self._fetch_and_parse_geocode(location))
+        if data is None:
+            data = {"lat": None, "lng": None, "label": location}
         return {
-            self._grips.GEO_LAT: None,
-            self._grips.GEO_LNG: None,
-            self._grips.GEO_LABEL: location,
+            self._grips.GEO_LAT: data["lat"],
+            self._grips.GEO_LNG: data["lng"],
+            self._grips.GEO_LABEL: data["label"],
         }
 
-    def _start_fetch(self, key: str, location: str) -> None:
-        future = self._worker.submit(self._fetch_and_parse_geocode(location))
-        self._inflight[key] = future
-
-        def on_done(done: Future[tuple[float | None, float | None, str]]) -> None:
-            try:
-                lat, lng, label = done.result()
-            except Exception:
-                lat, lng, label = None, None, location
-            self._completed.put((key, lat, lng, label))
-
-        future.add_done_callback(on_done)
-
-    async def _fetch_and_parse_geocode(self, location: str) -> tuple[float | None, float | None, str]:
+    async def _fetch_and_parse_geocode(self, location: str) -> dict[str, Any]:
         payload = await fetch_geocode_json_async(location)
-        return parse_geocode_payload(payload, fallback_label=location)
-
-    def _drain_completed_fetches(self) -> None:
-        now = time.time()
-        while True:
-            try:
-                key, lat, lng, label = self._completed.get_nowait()
-            except queue.Empty:
-                break
-            self._inflight.pop(key, None)
-            self._cache[key] = _CacheEntry(
-                value={"lat": lat, "lng": lng, "label": label},
-                expires_at=now + self._cache_ttl_s,
-            )
+        lat, lng, label = parse_geocode_payload(payload, fallback_label=location)
+        return {"lat": lat, "lng": lng, "label": label}
 
 
-class OpenMeteoWeatherTap(BaseTap):
+class OpenMeteoWeatherTap(_CachingFetchTap):
     """Fetch live weather using destination geo coordinates."""
 
     def __init__(self, weather_grips: WeatherCatalog, *, cache_ttl_s: int = 10 * 60):
@@ -349,33 +359,9 @@ class OpenMeteoWeatherTap(BaseTap):
                 weather_grips.WEATHER_UV_INDEX,
             ),
             destination_param_grips=(weather_grips.GEO_LAT, weather_grips.GEO_LNG),
+            cache_ttl_s=cache_ttl_s,
         )
         self._grips = weather_grips
-        self._cache_ttl_s = cache_ttl_s
-        self._cache: dict[str, _CacheEntry] = {}
-        self._worker = _async_worker()
-        self._inflight: dict[str, Future[dict[str, Any]]] = {}
-        self._completed: queue.SimpleQueue[tuple[str, dict[str, Any]]] = queue.SimpleQueue()
-
-    def on_detach(self) -> None:
-        for future in tuple(self._inflight.values()):
-            future.cancel()
-        self._inflight.clear()
-        super().on_detach()
-
-    def produce(self, *, dest_context: GripContext | None = None) -> None:
-        self._drain_completed_fetches()
-        if dest_context is not None:
-            self.publish(self._updates_for(dest_context), dest_context=dest_context)
-            return
-
-        if self._producer is None:
-            return
-        for node in tuple(self._producer.get_destinations().keys()):
-            ctx = node.get_context()
-            if ctx is None:
-                continue
-            self.publish(self._updates_for(ctx), dest_context=ctx)
 
     def _updates_for(self, context: GripContext) -> dict[Any, Any]:
         lat = _to_float(self.get_destination_param_value(context, self._grips.GEO_LAT))
@@ -383,16 +369,9 @@ class OpenMeteoWeatherTap(BaseTap):
         if lat is None or lng is None:
             return _weather_defaults(self._grips)
 
-        key = f"{lat:.4f}:{lng:.4f}"
-        now = time.time()
-        cached = self._cache.get(key)
-        if cached is not None and cached.expires_at > now:
-            mapped = cached.value
-        else:
-            if key not in self._inflight:
-                self._start_fetch(key, lat, lng)
-            mapped = cached.value if cached is not None else _weather_payload_defaults()
-
+        mapped = self._lookup(f"{lat:.4f}:{lng:.4f}", lambda: self._fetch_and_parse_weather(lat, lng))
+        if mapped is None:
+            mapped = _weather_payload_defaults()
         return {
             self._grips.WEATHER_TEMP_C: mapped.get("temp_c"),
             self._grips.WEATHER_HUMIDITY: mapped.get("humidity_pct"),
@@ -403,32 +382,10 @@ class OpenMeteoWeatherTap(BaseTap):
             self._grips.WEATHER_UV_INDEX: mapped.get("uv_index"),
         }
 
-    def _start_fetch(self, key: str, lat: float, lng: float) -> None:
-        future = self._worker.submit(self._fetch_and_parse_weather(lat, lng))
-        self._inflight[key] = future
-
-        def on_done(done: Future[dict[str, Any]]) -> None:
-            try:
-                mapped = done.result()
-            except Exception:
-                mapped = _weather_payload_defaults()
-            self._completed.put((key, mapped))
-
-        future.add_done_callback(on_done)
-
     async def _fetch_and_parse_weather(self, lat: float, lng: float) -> dict[str, Any]:
         payload = await fetch_weather_json_async(lat, lng)
         return parse_weather_payload(payload)
 
-    def _drain_completed_fetches(self) -> None:
-        now = time.time()
-        while True:
-            try:
-                key, mapped = self._completed.get_nowait()
-            except queue.Empty:
-                break
-            self._inflight.pop(key, None)
-            self._cache[key] = _CacheEntry(value=mapped, expires_at=now + self._cache_ttl_s)
 
 
 def _weather_defaults(grips: WeatherCatalog) -> dict[Any, Any]:
