@@ -1,16 +1,17 @@
 # grip-py-demo
 
-Two Qt desktop demos of [GRIP for Python](../grip-py) (`grip-core-py`, import
-package `grip_core`), built on the same taps:
+Two Qt desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
+(`grip-core-py`, import package `grip_core`), built on the same taps:
 
 - **`grip-py-demo`** (`src/grip_py_demo`): plain PySide6. Widgets subscribe to
   drips and update themselves explicitly; there is no UI framework layer.
 - **`grip-pyrolyze-demo`** (`src/grip_pyrolyze_demo`): the same examples
-  written as [pyrolyze](../pyrolyze) components with
-  [`grip-pyrolyze`](../grip-pyrolyze) hooks, rendered by the
-  [`pyrolyze-qt6`](../pyrolyze-qt6) backend. It opens on an overview page and
-  adds an inspector dock that shows the live GRIP graph, the source of the
-  current page and its providers, and dumps the graph to JSON.
+  written as [pyrolyze](https://github.com/owebeeone/pyrolyze) components
+  with [`grip-pyrolyze`](https://github.com/owebeeone/grip-pyrolyze) hooks,
+  rendered by the [`pyrolyze-qt6`](https://github.com/owebeeone/pyrolyze-qt6)
+  backend. It opens on an overview page and adds an inspector dock that
+  shows the live GRIP graph, the source of the current page and its
+  providers, and dumps the graph to JSON.
 
 ## What the demos show
 
@@ -37,7 +38,8 @@ package `grip_core`), built on the same taps:
 - Python 3.12 or later
 - [uv](https://docs.astral.sh/uv/)
 - Dependencies, installed by uv: `grip-core-py[debug]`, `grip-pyrolyze`,
-  `pyrolyze`, `pyrolyze-qt6`, `PySide6>=6.6`, `httpx>=0.27` and
+  `pyrolyze` and `pyrolyze-qt6` (all `<0.2`, with the release-candidate
+  floors in `pyproject.toml`), `PySide6>=6.6`, `httpx>=0.27` and
   `websockets>=13`.
 
 `pyproject.toml` takes `grip-core-py`, `grip-pyrolyze`, `pyrolyze` and
@@ -109,3 +111,7 @@ real HTTP clients, so they need no network access.
   - `main.py`: entry point and Qt host
 - `scripts/run_pyrolyze_demo_pypi.py`: runs the pyrolyze demo on PyPI releases
 - `tests/`: runtime, UI, tap and entry-point tests for both apps
+
+## License
+
+LGPL-2.1-or-later (see `LICENSE`).
