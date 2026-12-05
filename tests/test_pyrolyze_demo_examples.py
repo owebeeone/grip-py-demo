@@ -68,7 +68,7 @@ def test_editors_preserve_drafts_and_publish_derived_values():
         assert description.text() == "hello world"
         assert description.cursorPosition() == 5
         assert runtime.get_description() == "HELLO WORLD"
-        assert stats.text() == "Text statistics: 2 words · 11 characters"
+        wait_for(lambda: stats.text() == "Text statistics: 2 words · 11 characters")
         QTest.keyClick(description, Qt.Key.Key_Return)
         assert description.text() == "HELLO WORLD"
     finally:
