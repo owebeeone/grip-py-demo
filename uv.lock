@@ -70,7 +70,7 @@ wheels = [
 
 [[package]]
 name = "grip-core-py"
-version = "0.1.0rc1"
+version = "0.1.0rc2"
 source = { editable = "../grip-py" }
 
 [package.optional-dependencies]
@@ -116,7 +116,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "grip-pyrolyze"
-version = "0.1.0rc1"
+version = "0.1.0rc2"
 source = { editable = "../grip-pyrolyze" }
 dependencies = [
     { name = "grip-core-py" },
@@ -225,7 +225,7 @@ wheels = [
 
 [[package]]
 name = "pyrolyze"
-version = "0.1.0rc3"
+version = "0.1.0rc4"
 source = { editable = "../pyrolyze" }
 dependencies = [
     { name = "compat-sentinel" },
@@ -252,7 +252,7 @@ dev = [
 
 [[package]]
 name = "pyrolyze-qt6"
-version = "0.1.0rc1"
+version = "0.1.0rc3"
 source = { editable = "../pyrolyze-qt6" }
 dependencies = [
     { name = "frozendict" },
@@ -263,7 +263,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "frozendict", specifier = ">=2,<3" },
-    { name = "pyrolyze", specifier = ">=0.1.0rc3,<0.2" },
+    { name = "pyrolyze", specifier = ">=0.1.0rc4,<0.2" },
     { name = "pyside6", specifier = ">=6.8,<7" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8,<10" },
 ]
