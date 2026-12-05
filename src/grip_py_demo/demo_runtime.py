@@ -55,7 +55,7 @@ class CoinSnapshot:
 
 
 class DemoRuntime:
-    """High-level API around grip-py runtime used by tests and UI."""
+    """High-level API around the grip-core-py runtime used by tests and UI."""
 
     location_options = LOCATION_OPTIONS
 
@@ -76,7 +76,7 @@ class DemoRuntime:
         self.page_size_tap = create_atom_value_tap(self.grips.PAGE_SIZE, initial=50)
         self.description_tap = create_atom_value_tap(
             self.grips.DESCRIPTION,
-            initial="PySide6 demo using grip-py with manual refresh",
+            initial="PySide6 demo using GRIP with manual refresh",
         )
         self.weather_provider_tap = create_atom_value_tap(
             self.grips.WEATHER_PROVIDER_NAME,
