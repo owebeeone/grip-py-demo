@@ -1,11 +1,22 @@
 """Drive the real inspection dock while the compiled clock page is editing."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from time import monotonic
 
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QDockWidget, QFileDialog, QLineEdit, QPlainTextEdit, QPushButton, QTreeWidget
+from PySide6.QtWidgets import QDockWidget, QFileDialog, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QTreeWidget
+
+
+def wait_for(condition: Callable[[], bool], timeout: float = 10) -> None:
+    # Renders land on the event loop; a fixed sleep is too short under -X dev.
+    deadline = monotonic() + timeout
+    while not condition():
+        if monotonic() >= deadline:
+            raise AssertionError("demo update did not arrive")
+        QTest.qWait(10)
 
 
 def test_graph_source_and_dump_preserve_the_running_example(
@@ -17,8 +28,9 @@ def test_graph_source_and_dump_preserve_the_running_example(
     try:
         host.show()
         runtime.set_tab("clock")
-        QTest.qWait(30)
         root = host.root_widget
+        # A hidden widget cannot take focus, so wait until the page is shown.
+        wait_for(lambda: (field := root.findChild(QLineEdit, "clock:count")) is not None and field.isVisible())
         count = root.findChild(QLineEdit, "clock:count")
         count.setFocus()
         count.selectAll()
@@ -30,9 +42,8 @@ def test_graph_source_and_dump_preserve_the_running_example(
         dock = root.findChild(QDockWidget, "inspector:dock")
 
         QTest.mouseClick(graph_button, Qt.MouseButton.LeftButton)
-        QTest.qWait(30)
+        wait_for(lambda: (tree := root.findChild(QTreeWidget, "inspector:graph-tree")) is not None and tree.isVisible())
         graph = root.findChild(QTreeWidget, "inspector:graph-tree")
-        assert graph.isVisible()
         assert graph.topLevelItemCount() > 0
         root.findChild(QPushButton, "inspector:refresh").click()
         assert any(
@@ -45,9 +56,8 @@ def test_graph_source_and_dump_preserve_the_running_example(
         assert count.text() == "-"
 
         QTest.mouseClick(code_button, Qt.MouseButton.LeftButton)
-        QTest.qWait(30)
+        wait_for(lambda: (text := root.findChild(QPlainTextEdit, "inspector:source")) is not None and text.isVisible())
         source = root.findChild(QPlainTextEdit, "inspector:source")
-        assert source.isVisible()
         assert "def clock_panel" in source.toPlainText()
         assert "def configure_description" in source.toPlainText()
         dock.close()
@@ -64,7 +74,7 @@ def test_graph_source_and_dump_preserve_the_running_example(
         assert any(drip["grip"] == "Grip(Count)" and drip["value"] == -2 for drip in payload["nodes"]["drips"])
 
         runtime.set_tab("coins")
-        QTest.qWait(30)
+        wait_for(lambda: (price := root.findChild(QLabel, "coins:A:price")) is not None and price.isVisible())
         code_button.click()
         assert "def coin_panel" in source.toPlainText()
         assert "class CoinScopes" in source.toPlainText()
