@@ -70,7 +70,7 @@ wheels = [
 
 [[package]]
 name = "grip-core-py"
-version = "0.1.0"
+version = "0.1.0rc1"
 source = { editable = "../grip-py" }
 
 [package.optional-dependencies]
@@ -116,7 +116,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "grip-pyrolyze"
-version = "0.1.0"
+version = "0.1.0rc1"
 source = { editable = "../grip-pyrolyze" }
 dependencies = [
     { name = "grip-core-py" },
