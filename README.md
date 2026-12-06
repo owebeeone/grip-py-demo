@@ -38,9 +38,8 @@ Two Qt desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
 - Python 3.12 or later
 - [uv](https://docs.astral.sh/uv/)
 - Dependencies, installed by uv: `grip-core-py[debug]`, `grip-pyrolyze`,
-  `pyrolyze` and `pyrolyze-qt6` (all `<0.2`, with the release-candidate
-  floors in `pyproject.toml`), `PySide6>=6.6`, `httpx>=0.27` and
-  `websockets>=13`.
+  `pyrolyze` and `pyrolyze-qt6` (all `>=0.1.0,<0.2`), `PySide6>=6.6`,
+  `httpx>=0.27` and `websockets>=13`.
 
 `pyproject.toml` takes `grip-core-py`, `grip-pyrolyze`, `pyrolyze` and
 `pyrolyze-qt6` from the sibling checkouts (`../grip-py`, `../grip-pyrolyze`,
@@ -73,8 +72,9 @@ instead of the sibling checkouts:
 uv run scripts/run_pyrolyze_demo_pypi.py
 ```
 
-The script keeps its own virtual environment in `.venv-pypi`; see its
-docstring for the details.
+The script uses a virtual environment in `.venv-pypi`. When creating it,
+the script accepts Python 3.12 through 3.15 by default. Set
+`GRIP_DEMO_PYTHON` to choose a version for a new environment.
 
 ## Test
 

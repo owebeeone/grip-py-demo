@@ -24,11 +24,11 @@ The last form uses the shebang (or the ``py`` launcher on Windows).
 
 uv is taken from ``$UV``, ``PATH``, an installed ``uv`` Python package, or the
 usual installer locations; failing those it is installed with pip into
-``.venv-pypi-uv``. The venv uses any installed Python 3.12-3.14 (uv downloads
-one if there is none); set ``GRIP_DEMO_PYTHON`` to a version request such as
-``3.13`` to choose. Python 3.15 is left out because pyrolyze 0.1.0rc3 cannot be
-imported there. When the upgrade fails, for example offline, the demo still
-runs on what the last successful install left in the venv.
+``.venv-pypi-uv``. A new venv uses an installed Python 3.12 through 3.15
+(uv downloads one if none is available). Set ``GRIP_DEMO_PYTHON`` to a
+version request such as ``3.13`` to choose. When the upgrade fails, for
+example offline, the demo still runs on what the last successful install
+left in the venv.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ INSTALLED_MARKER = VENV_DIR / ".grip-demo-installed"
 DEMO_MODULE = "grip_pyrolyze_demo.main"
 
 PYPI_INDEX = "https://pypi.org/simple"
-DEFAULT_PYTHON = ">=3.12,<3.15"
+DEFAULT_PYTHON = ">=3.12,<3.16"
 MIN_UV = (0, 6, 0)
 IS_WINDOWS = os.name == "nt"
 UV_EXE = "uv.exe" if IS_WINDOWS else "uv"
