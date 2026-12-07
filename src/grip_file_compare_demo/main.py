@@ -5,7 +5,8 @@ from collections import ChainMap
 from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
-from pyrolyze.runtime import RenderContext, dirtyof
+from grip_pyrolyze import install_grip_session
+from pyrolyze.runtime import AppContextStore, RenderContext, dirtyof
 from pyrolyze_qt6.engine import PySide6WidgetEngine
 from pyrolyze_qt6.generated_library import PySide6UiLibrary
 from pyrolyze_qt6.native_host import NativePySide6Host, QtRoot, QtUiPoster
@@ -14,17 +15,20 @@ from .model import FileCompareRuntime
 
 
 def build_app_root(runtime: FileCompareRuntime) -> QtRoot:
-    from .view import file_compare
+    from .view import file_compare, install_file_actions
     from .widgets import WIDGET_SPECS
     from .window import WINDOW_SPECS
 
     app = QApplication.instance() or QApplication([])
     specs = ChainMap(WINDOW_SPECS, WIDGET_SPECS, PySide6UiLibrary.WIDGET_SPECS)
     host = NativePySide6Host(app=app, engine=PySide6WidgetEngine(specs))
-    context = RenderContext()
+    store = AppContextStore(host_app=app)
+    install_grip_session(store, runtime.grok, main_presentation_context=runtime.context)
+    context = RenderContext(app_context_store=store)
     root = QtRoot(host=host, context=context, poster=QtUiPoster.instance())
     context.set_flush_poster(root.post_flush)
     try:
+        install_file_actions(runtime)
         context.mount(lambda: file_compare._pyrolyze_meta._func(context, dirtyof(), runtime))
         root.reconcile()
     except BaseException:

@@ -1,5 +1,10 @@
 #@pyrolyze
-"""Declarative window binding with confirmation for unsaved edits."""
+"""Ask before closing File Compare with unsaved edits.
+
+PyRolyze's generated ``CQMainWindow`` exposes ordinary window properties and
+child layout. ``ComparisonWindow`` overrides Qt's ``closeEvent`` to call the
+view's confirmation callback and ignore the close event if the user cancels.
+"""
 
 from collections.abc import Callable
 from dataclasses import replace
@@ -30,6 +35,8 @@ class ComparisonWindow(QMainWindow):
 
 _WINDOW_KIND = "ComparisonWindow"
 _MAIN_WINDOW = PySide6UiLibrary.WIDGET_SPECS["QMainWindow"]
+# Reuse the stock window properties and child mounting with a different native
+# class. The new confirm_close property calls ComparisonWindow.set_confirm_close.
 WINDOW_SPECS = {
     _WINDOW_KIND: replace(
         _MAIN_WINDOW,
@@ -48,6 +55,8 @@ WINDOW_SPECS = {
 
 @pyrolyze
 def comparison_window(confirm_close: Callable[[], bool]) -> None:
+    # call_native emits a UIElement with the custom kind. On mount, the Qt
+    # backend looks up that kind and instantiates ComparisonWindow.
     call_native(UIElement)(kind=_WINDOW_KIND, props={
         "windowTitle": "File Compare",
         "minimumWidth": 920,

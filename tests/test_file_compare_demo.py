@@ -42,6 +42,10 @@ def test_compare_open_navigate_copy_undo_and_save(tmp_path: Path, monkeypatch: p
             status = window.findChild(QLabel, "compare:status")
             left = window.findChild(QPlainTextEdit, "compare:left:editor")
             right = window.findChild(QPlainTextEdit, "compare:right:editor")
+            left_filename = window.findChild(QLabel, "compare:left:filename")
+            right_filename = window.findChild(QLabel, "compare:right:filename")
+            left_save = window.findChild(QPushButton, "compare:left:save")
+            right_save = window.findChild(QPushButton, "compare:right:save")
             left_undo = window.findChild(QPushButton, "compare:left:undo")
             right_undo = window.findChild(QPushButton, "compare:right:undo")
 
@@ -66,9 +70,19 @@ def test_compare_open_navigate_copy_undo_and_save(tmp_path: Path, monkeypatch: p
                     root.host.app.processEvents()
                     sleep(0.01)
 
+            def wait_for_pane_controls(*, right_dirty: bool = False) -> None:
+                right_title = f"Right · {right_path.name}" + (" *" if right_dirty else "")
+                wait_for(lambda: (
+                    left_filename.text() == f"Left · {left_path.name}"
+                    and right_filename.text() == right_title
+                    and not left_save.isEnabled()
+                    and right_save.isEnabled() == right_dirty
+                ))
+
             click("left:open")
             click("right:open")
             wait_for(lambda: status.text() == "Change 1 of 2" and right.toPlainText() == right_text)
+            wait_for_pane_controls()
             assert left.toPlainText() == left_text
             assert left.extraSelections() and right.extraSelections()
             assert not left_undo.isEnabled() and not right_undo.isEnabled()
@@ -100,6 +114,7 @@ def test_compare_open_navigate_copy_undo_and_save(tmp_path: Path, monkeypatch: p
             click("copy-right")
             merged = right_text.replace("right end", "left end")
             wait_for(lambda: right.toPlainText() == merged and status.text() == "Change 1 of 1")
+            wait_for_pane_controls(right_dirty=True)
             wait_for(right_undo.isEnabled)
             assert runtime.document("right").dirty
             assert not left_undo.isEnabled()
@@ -110,13 +125,16 @@ def test_compare_open_navigate_copy_undo_and_save(tmp_path: Path, monkeypatch: p
 
             click("right:undo")
             wait_for(lambda: right.toPlainText() == right_text and status.text() == "Change 2 of 2")
+            wait_for_pane_controls()
             wait_for(lambda: not right_undo.isEnabled())
             assert not runtime.document("right").dirty
             right.redo()
             wait_for(lambda: right.toPlainText() == merged and status.text() == "Change 1 of 1")
+            wait_for_pane_controls(right_dirty=True)
             wait_for(right_undo.isEnabled)
 
             click("right:save")
+            wait_for_pane_controls()
             assert not runtime.document("right").dirty
             assert right_path.read_bytes() == BOM_UTF8 + merged.replace("\n", "\r\n").encode()
             assert left_path.read_text(encoding="utf-8") == left_text

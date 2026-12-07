@@ -3,16 +3,17 @@
 # https://github.com/Alexander-r/meld-qt
 """Bind the comparison GRIP to Qt file controls and retained editors."""
 
+from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QPlainTextEdit
 
-from grip_pyrolyze import use_grip
+from grip_pyrolyze import push_grip_context, use_grip
 from pyrolyze.api import pyrolyze
 from pyrolyze_qt6.generated_library import PySide6UiLibrary as UI
 
-from .model import COMPARISON, UNDO_AVAILABLE, Comparison, Document, FileCompareRuntime, Side
+from .model import COMPARISON, PANE_ACTIONS, PANE_CONTROLS, Comparison, FileCompareRuntime, PaneActions, Side
 from .widgets import compare_editors
 from .window import comparison_window
 
@@ -77,6 +78,16 @@ def undo_document(side: Side) -> None:
         editor.undo()
 
 
+def install_file_actions(runtime: FileCompareRuntime) -> None:
+    for side in ("left", "right"):
+        runtime.set_pane_actions(side, PaneActions(
+            open_file=partial(open_document, runtime, side),
+            save=partial(save_document, runtime, side),
+            save_as=partial(save_document, runtime, side, choose_path=True),
+            undo=partial(undo_document, side),
+        ))
+
+
 def change_status(comparison: Comparison) -> str:
     if comparison.error:
         return comparison.error
@@ -90,36 +101,40 @@ def change_status(comparison: Comparison) -> str:
 
 
 @pyrolyze
-def file_controls(runtime: FileCompareRuntime, document: Document, side: Side) -> None:
-    undo_available = use_grip(UNDO_AVAILABLE, runtime.context)
-    can_undo = getattr(undo_available, side) == document.generation
-    title = f"{side.capitalize()} · {document.path.name if document.path else 'Untitled'}"
-    if document.dirty:
+def file_controls() -> None:
+    pane = use_grip(PANE_CONTROLS)
+    actions = use_grip(PANE_ACTIONS)
+    if pane is None or actions is None:
+        return
+
+    side = pane.side
+    title = f"{side.capitalize()} · {pane.path.name if pane.path else 'Untitled'}"
+    if pane.dirty:
         title += " *"
 
     with UI.CQHBoxLayout(spacing=6):
         UI.CQLabel(
             title, maximumWidth=230, textFormat=Qt.TextFormat.PlainText,
-            toolTip=str(document.path) if document.path else title,
+            toolTip=str(pane.path) if pane.path else title,
             objectName=f"compare:{side}:filename",
         )
         UI.CQPushButton(
             "Open…", accessibleName=f"Open {side} file", objectName=f"compare:{side}:open",
-            on_clicked=lambda: open_document(runtime, side),
+            on_clicked=actions.open_file,
         )
         UI.CQPushButton(
             "Save", accessibleName=f"Save {side} file", objectName=f"compare:{side}:save",
-            enabled=document.dirty or document.path is None,
-            on_clicked=lambda: save_document(runtime, side),
+            enabled=pane.can_save,
+            on_clicked=actions.save,
         )
         UI.CQPushButton(
             "Save As…", accessibleName=f"Save {side} file as", objectName=f"compare:{side}:save-as",
-            on_clicked=lambda: save_document(runtime, side, choose_path=True),
+            on_clicked=actions.save_as,
         )
         UI.CQPushButton(
             "Undo", accessibleName=f"Undo edit in {side} pane", objectName=f"compare:{side}:undo",
-            enabled=can_undo,
-            on_clicked=lambda: undo_document(side),
+            enabled=pane.can_undo,
+            on_clicked=actions.undo,
         )
 
 
@@ -154,17 +169,22 @@ def comparison_controls(runtime: FileCompareRuntime, comparison: Comparison) -> 
 
 
 @pyrolyze
-def file_compare(runtime: FileCompareRuntime) -> None:
-    comparison = use_grip(COMPARISON, runtime.context)
+def comparison_content(runtime: FileCompareRuntime) -> None:
+    comparison = use_grip(COMPARISON)
 
     def edit(event: tuple[Side, int, str]) -> None:
         runtime.edit(*event)
 
+    comparison_controls(runtime, comparison)
+    compare_editors(comparison, edit, runtime.select_change, runtime.set_undo_available)
+
+
+@pyrolyze
+def file_compare(runtime: FileCompareRuntime) -> None:
     with comparison_window(lambda: confirm_discard(runtime, ("left", "right"))):
         with UI.CQWidget():
             with UI.CQVBoxLayout(spacing=8):
                 with UI.CQHBoxLayout(spacing=12):
-                    file_controls(runtime, comparison.left, "left")
-                    file_controls(runtime, comparison.right, "right")
-                comparison_controls(runtime, comparison)
-                compare_editors(comparison, edit, runtime.select_change, runtime.set_undo_available)
+                    push_grip_context("left", file_controls)
+                    push_grip_context("right", file_controls)
+                comparison_content(runtime)

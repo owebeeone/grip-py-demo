@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
@@ -12,8 +13,10 @@ from typing import Literal
 
 from grip_core import (
     AsyncTapParams,
+    AtomValueTap,
     FunctionTapComputeArgs,
     Grip,
+    GripContext,
     GripRegistry,
     Grok,
     create_async_tap,
@@ -52,6 +55,23 @@ class UndoAvailability:
 
     left: int | None = None
     right: int | None = None
+
+
+@dataclass(frozen=True)
+class PaneControls:
+    side: Side
+    path: Path | None
+    dirty: bool
+    can_save: bool
+    can_undo: bool
+
+
+@dataclass(frozen=True)
+class PaneActions:
+    open_file: Callable[[], None]
+    save: Callable[[], None]
+    save_as: Callable[[], None]
+    undo: Callable[[], None]
 
 
 @dataclass(frozen=True)
@@ -121,6 +141,9 @@ _DIFF_REQUEST = _REGISTRY.add("FileCompare.DiffRequest", _INITIAL_REQUEST)
 _DIFF_RESULT = _REGISTRY.add("FileCompare.DiffResult", value_type=_DiffResult)
 COMPARISON = _REGISTRY.add("FileCompare.Comparison", Comparison(_INITIAL_LEFT, _INITIAL_RIGHT))
 UNDO_AVAILABLE = _REGISTRY.add("FileCompare.UndoAvailable", UndoAvailability())
+_PANE_SIDE = _REGISTRY.add("FileCompare.PaneSide", value_type=str)
+PANE_CONTROLS = _REGISTRY.add("FileCompare.PaneControls", value_type=PaneControls)
+PANE_ACTIONS = _REGISTRY.add("FileCompare.PaneActions", value_type=PaneActions)
 
 
 def _lines(text: str) -> list[str]:
@@ -162,6 +185,22 @@ def _comparison(params: FunctionTapComputeArgs) -> dict[Grip, Comparison]:
     )}
 
 
+def _pane_controls(params: FunctionTapComputeArgs) -> dict[Grip, PaneControls | None]:
+    side = params.get_destination_param(_PANE_SIDE)
+    if side not in ("left", "right"):
+        return {PANE_CONTROLS: None}
+
+    document = getattr(params.get_home_param(_STATE), side)
+    undo_generation = getattr(params.get_home_param(UNDO_AVAILABLE), side)
+    return {PANE_CONTROLS: PaneControls(
+        side=side,
+        path=document.path,
+        dirty=document.dirty,
+        can_save=document.dirty or document.path is None,
+        can_undo=undo_generation == document.generation,
+    )}
+
+
 class FileCompareRuntime:
     """Own the editable documents and the asynchronous comparison graph."""
 
@@ -172,9 +211,26 @@ class FileCompareRuntime:
         self._state = create_atom_value_tap(_STATE)
         self._undo_available = create_atom_value_tap(UNDO_AVAILABLE)
         self._workers = ThreadPoolExecutor(max_workers=1)
+        # The named-child cache is weak, so retain the panes for the runtime's lifetime.
+        self._pane_contexts: dict[Side, GripContext] = {}
+        self._pane_actions: dict[Side, AtomValueTap] = {}
+        for side in ("left", "right"):
+            context = self.context.get_or_create_child_context(side)
+            actions = create_atom_value_tap(PANE_ACTIONS)
+            context.register_tap(create_atom_value_tap(_PANE_SIDE, initial=side))
+            context.register_tap(actions)
+            self._pane_contexts[side] = context
+            self._pane_actions[side] = actions
+
         home = self.grok.main_home_context
         home.register_tap(self._state)
         home.register_tap(self._undo_available)
+        home.register_tap(create_function_tap(
+            provides=(PANE_CONTROLS,),
+            home_param_grips=(_STATE, UNDO_AVAILABLE),
+            destination_param_grips=(_PANE_SIDE,),
+            compute=_pane_controls,
+        ))
         home.register_tap(create_function_tap(
             provides=(_DIFF_REQUEST,),
             home_param_grips=(_STATE,),
@@ -193,6 +249,9 @@ class FileCompareRuntime:
             compute=_comparison,
         ))
         self._result = self.grok.query(_DIFF_RESULT, home)
+
+    def set_pane_actions(self, side: Side, actions: PaneActions) -> None:
+        self._pane_actions[side].set(actions)
 
     async def _fetch_diff(self, params: AsyncTapParams) -> dict[Grip, _DiffResult]:
         request = params.home_params[_DIFF_REQUEST]

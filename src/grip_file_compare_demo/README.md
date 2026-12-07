@@ -40,5 +40,8 @@ native editor treats those separators as ordinary line breaks.
 
 GRIP atom taps hold the document snapshots and navigation state. A shared
 async tap compares the current pair of revisions. A function tap publishes
-the comparison that the PyRolyze view binds to the native editors. Qt holds
-selection, scroll position, and undo history as the differences update.
+the comparison that the PyRolyze view binds to the native editors.
+`push_grip_context` renders the same toolbar under each pane's GRIP context,
+where it reads its state and actions. A destination parameter selects the
+left or right document for the toolbar's function tap. Qt holds selection,
+scroll position, and undo history as the differences update.
