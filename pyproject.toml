@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "grip-py-demo"
 version = "0.1.0"
-description = "Qt desktop demos of grip-core-py: plain PySide6, and pyrolyze with grip-pyrolyze"
+description = "Qt desktop demos of grip-core-py with PySide6 and PyRolyze"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "LGPL-2.1-or-later"
@@ -27,10 +27,15 @@ dependencies = [
 dev = [
   "pytest>=9.0",
 ]
+financial-charts = ["pyqtgraph"]
+yahoo-finance = ["yfinance"]
+harmonic-oscillator = ["pyqtgraph"]
 
 [project.scripts]
 grip-py-demo = "grip_py_demo.main:main"
 grip-pyrolyze-demo = "grip_pyrolyze_demo.main:main"
+grip-financial-charts-demo = "grip_financial_charts_demo.main:main"
+grip-harmonic-oscillator-demo = "grip_harmonic_oscillator_demo.main:main"
 
 [tool.uv]
 exclude-newer = "1 week"
@@ -42,7 +47,12 @@ pyrolyze = { path = "../pyrolyze", editable = true }
 pyrolyze-qt6 = { path = "../pyrolyze-qt6", editable = true }
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/grip_py_demo", "src/grip_pyrolyze_demo"]
+packages = [
+  "src/grip_py_demo",
+  "src/grip_pyrolyze_demo",
+  "src/grip_financial_charts_demo",
+  "src/grip_harmonic_oscillator_demo",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

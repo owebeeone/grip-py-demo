@@ -1,7 +1,7 @@
 # grip-py-demo
 
-Two Qt desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
-(`grip-core-py`, import package `grip_core`), built on the same taps:
+Qt desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
+(`grip-core-py`, import package `grip_core`):
 
 - **`grip-py-demo`** (`src/grip_py_demo`): plain PySide6. Widgets subscribe to
   drips and update themselves explicitly; there is no UI framework layer.
@@ -12,6 +12,11 @@ Two Qt desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
   backend. It opens on an overview page and adds an inspector dock that
   shows the live GRIP graph, the source of the current page and its
   providers, and dumps the graph to JSON.
+- **`grip-financial-charts-demo`** (`src/grip_financial_charts_demo`): a
+  standalone PyRolyze example that plots ticker history in a native Qt chart.
+  The view subscribes to GRIP values for the chart controls and history.
+- **`grip-harmonic-oscillator-demo`** (`src/grip_harmonic_oscillator_demo`):
+  an animated damped oscillator with a displacement plot and spring controls.
 
 ## What the demos show
 
@@ -76,11 +81,47 @@ The script uses a virtual environment in `.venv-pypi`. When creating it,
 the script accepts Python 3.12 through 3.15 by default. Set
 `GRIP_DEMO_PYTHON` to choose a version for a new environment.
 
+### Financial charts
+
+The demo starts with simulated daily prices and volumes.
+
+```bash
+uv run --locked --extra financial-charts grip-financial-charts-demo
+```
+
+Add and remove ticker series, select closing prices or volume, and set each
+series' color and exponential moving average. GRIP atom taps hold the chart
+settings. A shared async tap loads each ticker's history and provides its
+request status. Function taps derive the curves and axis label. PyRolyze
+binds those GRIPs to the native Qt plot. Use `--live` to choose Yahoo Finance
+as the source for the same view.
+
+```bash
+uv run --locked --extra financial-charts --extra yahoo-finance grip-financial-charts-demo --live
+```
+
+The chart is based on [Edifice’s financial charts example](https://github.com/pyedifice/pyedifice/blob/master/examples/financial_charts.py).
+
+### Harmonic oscillator
+
+```bash
+uv run --locked --extra harmonic-oscillator grip-harmonic-oscillator-demo
+```
+
+Use **Play**, **Pause**, and **Reset** to control the animation. Adjust the
+angular frequency and damping to redraw the displacement curve and restart
+at time zero. A GRIP async stream tap supplies clock ticks while playing.
+Function taps derive the moving marker and the displacement curve separately.
+The example is based on [Edifice’s harmonic oscillator](https://github.com/pyedifice/pyedifice/blob/master/examples/harmonic_oscillator.py).
+
 ## Test
 
 ```bash
 uv run --locked --with pytest pytest -q
 ```
+
+Include `--extra financial-charts` or `--extra harmonic-oscillator` to
+exercise the plotting demos' UI tests.
 
 On a machine without a display, set `QT_QPA_PLATFORM=offscreen` (the test
 suite defaults to it). The tests stub the Open-Meteo calls and refuse to open
@@ -109,8 +150,11 @@ real HTTP clients, so they need no network access.
   - `inspection.py`, `source_view.py`: the inspector dock
   - `guides.py`: overview page text
   - `main.py`: entry point and Qt host
+- `src/grip_financial_charts_demo/`: financial chart view, GRIP model and
+  simulated/Yahoo Finance history providers
+- `src/grip_harmonic_oscillator_demo/`: oscillator simulation and Qt view
 - `scripts/run_pyrolyze_demo_pypi.py`: runs the pyrolyze demo on PyPI releases
-- `tests/`: runtime, UI, tap and entry-point tests for both apps
+- `tests/`: runtime, UI, tap and entry-point tests
 
 ## License
 
