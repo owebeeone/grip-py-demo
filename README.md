@@ -19,9 +19,12 @@ Qt desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
 - **`grip-harmonic-oscillator-demo`** (`src/grip_harmonic_oscillator_demo`):
   an animated damped oscillator with a displacement plot and spring controls.
   [Demo README](src/grip_harmonic_oscillator_demo/README.md)
-- **`grip-file-compare-demo`** (`src/grip_file_compare_demo`): a two-way text
-  comparison with editable, linked Qt panes and change copying.
-  [Demo README](src/grip_file_compare_demo/README.md)
+- **`grip-file-compare-demo`**: build and register custom Qt widgets for a
+  two-way text comparison with file actions and change copying.
+  [Custom Qt widgets guide](src/grip_file_compare_demo/README.md)
+- **`grip-file-compare-coordination-demo`**: coordinate two stock Qt editors
+  through GRIP to show differences, select changes, and link scrolling.
+  [GRIP coordination guide](src/grip_file_compare_coordination_demo/README.md)
 
 ## What the demos show
 
@@ -121,14 +124,22 @@ The example is based on [Edifice’s harmonic oscillator](https://github.com/pye
 
 ### File comparison
 
+Run both demos on the same pair of sample files to compare the approaches.
+
 ```bash
-uv run --locked grip-file-compare-demo
+samples=src/grip_file_compare_coordination_demo/samples
+uv run --locked grip-file-compare-demo "$samples/left.txt" "$samples/right.txt"
+uv run --locked grip-file-compare-coordination-demo "$samples/left.txt" "$samples/right.txt"
 ```
 
-Open two text files or try the sample buffers. Navigate highlighted changes,
-copy a selected change between panes, and save the edited file. GRIP computes
-the differences in the background while Qt retains the editors and their undo
-history. [File comparison guide](src/grip_file_compare_demo/README.md)
+1. Edit a line that matches in both panes and watch a new difference appear.
+2. Click a highlighted row or gutter connector to select a change.
+3. Click **Undo** above the edited pane to restore the line.
+4. Scroll either editor and watch the other follow the corresponding lines.
+
+Both demos open and save files and copy changes between panes. Use **Save As**
+to save a separate copy when working with the repository samples. Run either
+command without paths to open its default sample buffers.
 
 ## Test
 
@@ -169,7 +180,9 @@ real HTTP clients, so they need no network access.
 - `src/grip_financial_charts_demo/`: financial chart view, GRIP model and
   simulated/Yahoo Finance history providers
 - `src/grip_harmonic_oscillator_demo/`: oscillator simulation and Qt view
-- `src/grip_file_compare_demo/`: file comparison model and linked Qt editors
+- `src/grip_file_compare_demo/`: file comparison model and custom Qt widgets
+- `src/grip_file_compare_coordination_demo/`: stock Qt editors, pane adapters,
+  and GRIP comparison and scroll coordination
 - `scripts/run_pyrolyze_demo_pypi.py`: runs the pyrolyze demo on PyPI releases
 - `tests/`: runtime, UI, tap and entry-point tests
 

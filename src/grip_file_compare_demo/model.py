@@ -130,20 +130,25 @@ Return before sunset.
 
 Share the log with the research team.
 """
-_INITIAL_LEFT = Document.sample(_LEFT_SAMPLE, 1)
-_INITIAL_RIGHT = Document.sample(_RIGHT_SAMPLE, 2)
-_INITIAL_REQUEST = _DiffRequest(0, _LEFT_SAMPLE, _RIGHT_SAMPLE)
-_INITIAL_STATE = _State(_INITIAL_LEFT, _INITIAL_RIGHT, _INITIAL_REQUEST)
+
+
+def _initial_state(samples: tuple[str, str]) -> _State:
+    left, right = samples
+    return _State(Document.sample(left, 1), Document.sample(right, 2), _DiffRequest(0, left, right))
+
+
+_INITIAL_STATE = _initial_state((_LEFT_SAMPLE, _RIGHT_SAMPLE))
 
 _REGISTRY = GripRegistry()
 _STATE = _REGISTRY.add("FileCompare.State", _INITIAL_STATE)
-_DIFF_REQUEST = _REGISTRY.add("FileCompare.DiffRequest", _INITIAL_REQUEST)
+_DIFF_REQUEST = _REGISTRY.add("FileCompare.DiffRequest", _INITIAL_STATE.request)
 _DIFF_RESULT = _REGISTRY.add("FileCompare.DiffResult", value_type=_DiffResult)
-COMPARISON = _REGISTRY.add("FileCompare.Comparison", Comparison(_INITIAL_LEFT, _INITIAL_RIGHT))
+COMPARISON = _REGISTRY.add("FileCompare.Comparison", Comparison(_INITIAL_STATE.left, _INITIAL_STATE.right))
 UNDO_AVAILABLE = _REGISTRY.add("FileCompare.UndoAvailable", UndoAvailability())
 _PANE_SIDE = _REGISTRY.add("FileCompare.PaneSide", value_type=str)
 PANE_CONTROLS = _REGISTRY.add("FileCompare.PaneControls", value_type=PaneControls)
 PANE_ACTIONS = _REGISTRY.add("FileCompare.PaneActions", value_type=PaneActions)
+PANE_DOCUMENT = _REGISTRY.add("FileCompare.PaneDocument", value_type=Document)
 
 
 def _lines(text: str) -> list[str]:
@@ -185,30 +190,33 @@ def _comparison(params: FunctionTapComputeArgs) -> dict[Grip, Comparison]:
     )}
 
 
-def _pane_controls(params: FunctionTapComputeArgs) -> dict[Grip, PaneControls | None]:
+def _pane_values(params: FunctionTapComputeArgs) -> dict[Grip, PaneControls | Document | None]:
     side = params.get_destination_param(_PANE_SIDE)
     if side not in ("left", "right"):
-        return {PANE_CONTROLS: None}
+        return {PANE_CONTROLS: None, PANE_DOCUMENT: None}
 
     document = getattr(params.get_home_param(_STATE), side)
     undo_generation = getattr(params.get_home_param(UNDO_AVAILABLE), side)
-    return {PANE_CONTROLS: PaneControls(
+    controls = PaneControls(
         side=side,
         path=document.path,
         dirty=document.dirty,
         can_save=document.dirty or document.path is None,
         can_undo=undo_generation == document.generation,
-    )}
+    )
+    return {PANE_CONTROLS: controls, PANE_DOCUMENT: document}
 
 
 class FileCompareRuntime:
     """Own the editable documents and the asynchronous comparison graph."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, samples: tuple[str, str] | None = None) -> None:
         self.grok = Grok(_REGISTRY)
         self.context = self.grok.main_presentation_context
         self._generation = count(3)
-        self._state = create_atom_value_tap(_STATE)
+        self._state = create_atom_value_tap(
+            _STATE, initial=_INITIAL_STATE if samples is None else _initial_state(samples),
+        )
         self._undo_available = create_atom_value_tap(UNDO_AVAILABLE)
         self._workers = ThreadPoolExecutor(max_workers=1)
         # The named-child cache is weak, so retain the panes for the runtime's lifetime.
@@ -226,10 +234,10 @@ class FileCompareRuntime:
         home.register_tap(self._state)
         home.register_tap(self._undo_available)
         home.register_tap(create_function_tap(
-            provides=(PANE_CONTROLS,),
+            provides=(PANE_CONTROLS, PANE_DOCUMENT),
             home_param_grips=(_STATE, UNDO_AVAILABLE),
             destination_param_grips=(_PANE_SIDE,),
-            compute=_pane_controls,
+            compute=_pane_values,
         ))
         home.register_tap(create_function_tap(
             provides=(_DIFF_REQUEST,),

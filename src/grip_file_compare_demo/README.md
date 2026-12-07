@@ -1,7 +1,11 @@
-# File comparison
+# File comparison with custom Qt widgets
 
 Compare and edit two text documents side by side in a native Qt app built
 with GRIP and PyRolyze. The workflow is inspired by [Meld Qt](https://github.com/Alexander-r/meld-qt).
+
+This demo shows how to integrate custom Qt widgets into a PyRolyze view.
+For the same comparison workflow built from generated Qt widgets, see the
+[GRIP coordination demo](../grip_file_compare_coordination_demo/README.md).
 
 ## Run
 
@@ -45,3 +49,21 @@ the comparison that the PyRolyze view binds to the native editors.
 where it reads its state and actions. A destination parameter selects the
 left or right document for the toolbar's function tap. Qt holds selection,
 scroll position, and undo history as the differences update.
+
+### Integrate the custom widgets
+
+- [`ComparisonWindow`](window.py) subclasses `QMainWindow` so it can override
+  Qt’s `closeEvent`. It asks the view whether to discard unsaved edits and can
+  cancel the close. Its spec extends the generated window spec with the
+  `confirm_close` property while reusing the window’s child layout.
+- [`CompareEditors`](widgets.py) packages both editors and the connector gutter
+  into one `QWidget` so it can draw connectors using both viewports and link
+  their scrolling. Its `comparison` setter applies the diff, and native Qt
+  signals send edits, change selections, and undo availability back to the model.
+
+Each widget spec maps a custom kind to its native class and describes which
+properties and events PyRolyze can bind. The launcher combines the custom
+specs with the generated Qt catalog and gives the result to
+`PySide6WidgetEngine`. The `@pyrolyze` wrappers emit the matching custom kinds
+through `call_native(UIElement)`, so the view can compose them alongside
+generated widgets. [Launcher and registration](main.py)
