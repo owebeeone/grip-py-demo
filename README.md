@@ -15,8 +15,10 @@ Qt desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
 - **`grip-financial-charts-demo`** (`src/grip_financial_charts_demo`): a
   standalone PyRolyze example that plots ticker history in a native Qt chart.
   The view subscribes to GRIP values for the chart controls and history.
+  [Demo README](src/grip_financial_charts_demo/README.md)
 - **`grip-harmonic-oscillator-demo`** (`src/grip_harmonic_oscillator_demo`):
   an animated damped oscillator with a displacement plot and spring controls.
+  [Demo README](src/grip_harmonic_oscillator_demo/README.md)
 
 ## What the demos show
 
