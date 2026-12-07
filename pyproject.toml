@@ -36,6 +36,7 @@ grip-py-demo = "grip_py_demo.main:main"
 grip-pyrolyze-demo = "grip_pyrolyze_demo.main:main"
 grip-financial-charts-demo = "grip_financial_charts_demo.main:main"
 grip-harmonic-oscillator-demo = "grip_harmonic_oscillator_demo.main:main"
+grip-file-compare-demo = "grip_file_compare_demo.main:main"
 
 [tool.uv]
 exclude-newer = "1 week"
@@ -52,6 +53,7 @@ packages = [
   "src/grip_pyrolyze_demo",
   "src/grip_financial_charts_demo",
   "src/grip_harmonic_oscillator_demo",
+  "src/grip_file_compare_demo",
 ]
 
 [tool.pytest.ini_options]

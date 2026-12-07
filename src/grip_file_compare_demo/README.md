@@ -1,0 +1,44 @@
+# File comparison
+
+Compare and edit two text documents side by side in a native Qt app built
+with GRIP and PyRolyze. The workflow is inspired by [Meld Qt](https://github.com/Alexander-r/meld-qt).
+
+## Run
+
+From the `grip-py-demo` repository root, start with the editable sample buffers.
+
+```bash
+uv run --locked grip-file-compare-demo
+```
+
+Pass two paths to open a specific pair of files.
+
+```bash
+uv run --locked grip-file-compare-demo left.txt right.txt
+```
+
+## Use the comparison
+
+- **Open** a UTF-8 text file in either pane. The view highlights additions,
+  deletions, and replacements, and links scrolling through corresponding lines.
+  Scroll over either editor or the connector gutter to move both panes.
+- Select a change by clicking a highlighted row or its gutter connector.
+  **Previous change** and **Next change** move between changes. **Copy ←**
+  and **Copy →** apply the selection to the pane the arrow points to.
+  A thin marker shows and selects the boundary when the pane has no rows
+  in that change.
+- Use **Undo** above the edited pane, or use the platform’s standard Undo
+  shortcut while that editor has focus. The button is disabled when the
+  pane’s undo history is empty. **Save** writes the edited document and
+  **Save As** chooses a destination.
+
+Saving preserves a UTF-8 byte order mark and uses the file’s dominant line
+ending. Files with Unicode paragraph separators are rejected because the
+native editor treats those separators as ordinary line breaks.
+
+## How it works
+
+GRIP atom taps hold the document snapshots and navigation state. A shared
+async tap compares the current pair of revisions. A function tap publishes
+the comparison that the PyRolyze view binds to the native editors. Qt holds
+selection, scroll position, and undo history as the differences update.

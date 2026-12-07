@@ -19,6 +19,9 @@ Qt desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
 - **`grip-harmonic-oscillator-demo`** (`src/grip_harmonic_oscillator_demo`):
   an animated damped oscillator with a displacement plot and spring controls.
   [Demo README](src/grip_harmonic_oscillator_demo/README.md)
+- **`grip-file-compare-demo`** (`src/grip_file_compare_demo`): a two-way text
+  comparison with editable, linked Qt panes and change copying.
+  [Demo README](src/grip_file_compare_demo/README.md)
 
 ## What the demos show
 
@@ -116,6 +119,17 @@ at time zero. A GRIP async stream tap supplies clock ticks while playing.
 Function taps derive the moving marker and the displacement curve separately.
 The example is based on [Edifice’s harmonic oscillator](https://github.com/pyedifice/pyedifice/blob/master/examples/harmonic_oscillator.py).
 
+### File comparison
+
+```bash
+uv run --locked grip-file-compare-demo
+```
+
+Open two text files or try the sample buffers. Navigate highlighted changes,
+copy a selected change between panes, and save the edited file. GRIP computes
+the differences in the background while Qt retains the editors and their undo
+history. [File comparison guide](src/grip_file_compare_demo/README.md)
+
 ## Test
 
 ```bash
@@ -155,6 +169,7 @@ real HTTP clients, so they need no network access.
 - `src/grip_financial_charts_demo/`: financial chart view, GRIP model and
   simulated/Yahoo Finance history providers
 - `src/grip_harmonic_oscillator_demo/`: oscillator simulation and Qt view
+- `src/grip_file_compare_demo/`: file comparison model and linked Qt editors
 - `scripts/run_pyrolyze_demo_pypi.py`: runs the pyrolyze demo on PyPI releases
 - `tests/`: runtime, UI, tap and entry-point tests
 
