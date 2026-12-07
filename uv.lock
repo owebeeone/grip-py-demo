@@ -385,6 +385,9 @@ financial-charts = [
 harmonic-oscillator = [
     { name = "pyqtgraph" },
 ]
+tk = [
+    { name = "pyrolyze-tk" },
+]
 yahoo-finance = [
     { name = "yfinance" },
 ]
@@ -398,12 +401,13 @@ requires-dist = [
     { name = "pyqtgraph", marker = "extra == 'harmonic-oscillator'" },
     { name = "pyrolyze", editable = "../pyrolyze" },
     { name = "pyrolyze-qt6", editable = "../pyrolyze-qt6" },
+    { name = "pyrolyze-tk", marker = "extra == 'tk'", editable = "../pyrolyze-tk" },
     { name = "pyside6", specifier = ">=6.6" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0" },
     { name = "websockets", specifier = ">=13" },
     { name = "yfinance", marker = "extra == 'yahoo-finance'" },
 ]
-provides-extras = ["dev", "financial-charts", "yahoo-finance", "harmonic-oscillator"]
+provides-extras = ["dev", "financial-charts", "yahoo-finance", "harmonic-oscillator", "tk"]
 
 [[package]]
 name = "grip-pyrolyze"
@@ -855,6 +859,23 @@ requires-dist = [
     { name = "frozendict", specifier = ">=2,<3" },
     { name = "pyrolyze", specifier = ">=0.1.0,<0.2" },
     { name = "pyside6", specifier = ">=6.8,<7" },
+    { name = "pytest", marker = "extra == 'test'", specifier = ">=8,<10" },
+]
+provides-extras = ["test"]
+
+[[package]]
+name = "pyrolyze-tk"
+version = "0.1.0"
+source = { editable = "../pyrolyze-tk" }
+dependencies = [
+    { name = "frozendict" },
+    { name = "pyrolyze" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "frozendict", specifier = ">=2,<3" },
+    { name = "pyrolyze", specifier = ">=0.1.0,<0.2" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8,<10" },
 ]
 provides-extras = ["test"]

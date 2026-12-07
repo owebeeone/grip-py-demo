@@ -1,6 +1,6 @@
 # grip-py-demo
 
-Qt desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
+Qt and Tk desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
 (`grip-core-py`, import package `grip_core`):
 
 - **`grip-py-demo`** (`src/grip_py_demo`): plain PySide6. Widgets subscribe to
@@ -12,6 +12,9 @@ Qt desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
   backend. It opens on an overview page and adds an inspector dock that
   shows the live GRIP graph, the source of the current page and its
   providers, and dumps the graph to JSON.
+- **`grip-pyrolyze-tk-demo`** (`src/grip_pyrolyze_tk_demo`): the Overview,
+  Clock, Calculator, Weather and Coins pages rendered with native Tk widgets.
+  It shares the Qt edition's GRIP runtime and data providers.
 - **`grip-financial-charts-demo`** (`src/grip_financial_charts_demo`): a
   standalone PyRolyze example that plots ticker history in a native Qt chart.
   The view subscribes to GRIP values for the chart controls and history.
@@ -51,13 +54,14 @@ Qt desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
 - Python 3.12 or later
 - [uv](https://docs.astral.sh/uv/)
 - Dependencies, installed by uv: `grip-core-py[debug]`, `grip-pyrolyze`,
-  `pyrolyze` and `pyrolyze-qt6` (all `>=0.1.0,<0.2`), `PySide6>=6.6`,
-  `httpx>=0.27` and `websockets>=13`.
+  `pyrolyze`, `pyrolyze-qt6>=0.1.1,<0.2`, `PySide6>=6.6`, `httpx>=0.27`
+  and `websockets>=13`. The Tk edition adds `pyrolyze-tk` via the `tk` extra.
 
 `pyproject.toml` takes `grip-core-py`, `grip-pyrolyze`, `pyrolyze` and
 `pyrolyze-qt6` from the sibling checkouts (`../grip-py`, `../grip-pyrolyze`,
 `../pyrolyze`, `../pyrolyze-qt6`) as editable installs, so run these commands
 in this repository inside the GWZ workspace that holds those siblings.
+The `tk` extra also uses the sibling `../pyrolyze-tk` checkout.
 
 ## Install
 
@@ -88,6 +92,23 @@ uv run scripts/run_pyrolyze_demo_pypi.py
 The script uses a virtual environment in `.venv-pypi`. When creating it,
 the script accepts Python 3.12 through 3.15 by default. Set
 `GRIP_DEMO_PYTHON` to choose a version for a new environment.
+
+### Tk edition
+
+Run with a Python installation that includes Tcl/Tk and an available desktop
+display. `python -m tkinter` opens a small test window when Tk is available.
+
+```bash
+uv run --locked --extra tk grip-pyrolyze-tk-demo
+```
+
+Use the Overview buttons or the tab bar to open each page. Weather uses the
+same shared provider selection and independent A/B locations as the Qt
+edition. Coins keeps its product and source settings independent for each
+market and releases both streams when you leave the page. Choose `mock`
+weather and `MockCoin` for deterministic data without network access.
+The **Inspector** shows the live GRIP graph and source for the current page.
+Use **Dump Graph** to save a JSON snapshot.
 
 ### Financial charts
 
@@ -148,7 +169,8 @@ uv run --locked --with pytest pytest -q
 ```
 
 Include `--extra financial-charts` or `--extra harmonic-oscillator` to
-exercise the plotting demos' UI tests.
+exercise the plotting demos' UI tests. Include `--extra tk` to run the Tk
+demo tests when Tcl/Tk and a display are available.
 
 On a machine without a display, set `QT_QPA_PLATFORM=offscreen` (the test
 suite defaults to it). The tests stub the Open-Meteo calls and refuse to open
@@ -156,7 +178,7 @@ real HTTP clients, so they need no network access.
 
 ## Project layout
 
-- `src/grip_py_demo/shared/`: code both apps use
+- `src/grip_py_demo/shared/`: code shared by the main demos
   - `taps.py`: clock, calculator and formula (`mock`) weather taps
   - `openmeteo_taps.py`: Open-Meteo geocoding and weather taps
   - `cointaps.py`: MockCoin, Coinbase and Binance stream taps
@@ -177,6 +199,8 @@ real HTTP clients, so they need no network access.
   - `inspection.py`, `source_view.py`: the inspector dock
   - `guides.py`: overview page text
   - `main.py`: entry point and Qt host
+- `src/grip_pyrolyze_tk_demo/`: Tk views, host integration and inspector for the
+  shared PyRolyze demo runtime
 - `src/grip_financial_charts_demo/`: financial chart view, GRIP model and
   simulated/Yahoo Finance history providers
 - `src/grip_harmonic_oscillator_demo/`: oscillator simulation and Qt view

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "grip-py-demo"
 version = "0.1.0"
-description = "Qt desktop demos of grip-core-py with PySide6 and PyRolyze"
+description = "Qt and Tk desktop demos of grip-core-py and PyRolyze"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "LGPL-2.1-or-later"
@@ -30,10 +30,12 @@ dev = [
 financial-charts = ["pyqtgraph"]
 yahoo-finance = ["yfinance"]
 harmonic-oscillator = ["pyqtgraph"]
+tk = ["pyrolyze-tk>=0.1.0,<0.2"]
 
 [project.scripts]
 grip-py-demo = "grip_py_demo.main:main"
 grip-pyrolyze-demo = "grip_pyrolyze_demo.main:main"
+grip-pyrolyze-tk-demo = "grip_pyrolyze_tk_demo.main:main"
 grip-financial-charts-demo = "grip_financial_charts_demo.main:main"
 grip-harmonic-oscillator-demo = "grip_harmonic_oscillator_demo.main:main"
 grip-file-compare-demo = "grip_file_compare_demo.main:main"
@@ -47,11 +49,13 @@ grip-core-py = { path = "../grip-py", editable = true }
 grip-pyrolyze = { path = "../grip-pyrolyze", editable = true }
 pyrolyze = { path = "../pyrolyze", editable = true }
 pyrolyze-qt6 = { path = "../pyrolyze-qt6", editable = true }
+pyrolyze-tk = { path = "../pyrolyze-tk", editable = true }
 
 [tool.hatch.build.targets.wheel]
 packages = [
   "src/grip_py_demo",
   "src/grip_pyrolyze_demo",
+  "src/grip_pyrolyze_tk_demo",
   "src/grip_financial_charts_demo",
   "src/grip_harmonic_oscillator_demo",
   "src/grip_file_compare_demo",
