@@ -1,6 +1,6 @@
 # grip-py-demo
 
-Qt and Tk desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
+Qt, Tk and macOS AppKit desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
 (`grip-core-py`, import package `grip_core`):
 
 - **`grip-py-demo`** (`src/grip_py_demo`): plain PySide6. Widgets subscribe to
@@ -28,6 +28,18 @@ Qt and Tk desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-p
 - **`grip-file-compare-coordination-demo`**: coordinate two stock Qt editors
   through GRIP to show differences, select changes, and link scrolling.
   [GRIP coordination guide](src/grip_file_compare_coordination_demo/README.md)
+- **`grip-pyrolyze-appkit-demo`** (`src/grip_pyrolyze_appkit_demo`), macOS
+  only: the pyrolyze demo's pages and inspector rendered with native AppKit
+  controls by [`pyrolyze-appkit`](https://github.com/owebeeone/pyrolyze-appkit).
+  It shares the Qt edition's GRIP runtime and data providers.
+- **`grip-file-compare-appkit-demo`** (`src/grip_file_compare_appkit_demo`),
+  macOS only: the two-way file compare with AppKit editors, line-number
+  rulers and a connector gutter, laid out with AppKit layout mounts.
+  [Demo README](src/grip_file_compare_appkit_demo/README.md)
+- **`grip-appkit-observatory-demo`** (`src/grip_appkit_observatory_demo`),
+  macOS only: a night-sky observing planner built from distinctly AppKit
+  controls (graphical calendar and clock, level indicators, token field,
+  circular slider, path control, color well) driven by derived PyRolyze state.
 
 ## What the demos show
 
@@ -61,7 +73,8 @@ Qt and Tk desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-p
 `pyrolyze-qt6` from the sibling checkouts (`../grip-py`, `../grip-pyrolyze`,
 `../pyrolyze`, `../pyrolyze-qt6`) as editable installs, so run these commands
 in this repository inside the GWZ workspace that holds those siblings.
-The `tk` extra also uses the sibling `../pyrolyze-tk` checkout.
+The `tk` extra also uses the sibling `../pyrolyze-tk` checkout, and the
+macOS-only `appkit` extra the sibling `../pyrolyze-appkit` checkout.
 
 ## Install
 
@@ -109,6 +122,17 @@ market and releases both streams when you leave the page. Choose `mock`
 weather and `MockCoin` for deterministic data without network access.
 The **Inspector** shows the live GRIP graph and source for the current page.
 Use **Dump Graph** to save a JSON snapshot.
+
+### AppKit editions (macOS)
+
+```bash
+uv run --extra appkit grip-pyrolyze-appkit-demo --mock
+uv run --extra appkit grip-file-compare-appkit-demo
+uv run --extra appkit grip-appkit-observatory-demo
+```
+
+They need the AppKit catalog kinds in the sibling `pyrolyze-appkit` checkout.
+Each accepts `--smoke-seconds N` to quit on its own after N seconds.
 
 ### Financial charts
 

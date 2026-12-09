@@ -31,6 +31,8 @@ financial-charts = ["pyqtgraph"]
 yahoo-finance = ["yfinance"]
 harmonic-oscillator = ["pyqtgraph"]
 tk = ["pyrolyze-tk>=0.1.0,<0.2"]
+# macOS only. Unbounded until pyrolyze-appkit has a published release.
+appkit = ["pyrolyze-appkit; sys_platform == 'darwin'"]
 
 [project.scripts]
 grip-py-demo = "grip_py_demo.main:main"
@@ -40,6 +42,9 @@ grip-financial-charts-demo = "grip_financial_charts_demo.main:main"
 grip-harmonic-oscillator-demo = "grip_harmonic_oscillator_demo.main:main"
 grip-file-compare-demo = "grip_file_compare_demo.main:main"
 grip-file-compare-coordination-demo = "grip_file_compare_coordination_demo.main:main"
+grip-pyrolyze-appkit-demo = "grip_pyrolyze_appkit_demo.main:main"
+grip-file-compare-appkit-demo = "grip_file_compare_appkit_demo.main:main"
+grip-appkit-observatory-demo = "grip_appkit_observatory_demo.main:main"
 
 [tool.uv]
 exclude-newer = "1 week"
@@ -50,6 +55,7 @@ grip-pyrolyze = { path = "../grip-pyrolyze", editable = true }
 pyrolyze = { path = "../pyrolyze", editable = true }
 pyrolyze-qt6 = { path = "../pyrolyze-qt6", editable = true }
 pyrolyze-tk = { path = "../pyrolyze-tk", editable = true }
+pyrolyze-appkit = { path = "../pyrolyze-appkit", editable = true }
 
 [tool.hatch.build.targets.wheel]
 packages = [
@@ -60,6 +66,9 @@ packages = [
   "src/grip_harmonic_oscillator_demo",
   "src/grip_file_compare_demo",
   "src/grip_file_compare_coordination_demo",
+  "src/grip_pyrolyze_appkit_demo",
+  "src/grip_file_compare_appkit_demo",
+  "src/grip_appkit_observatory_demo",
 ]
 
 [tool.pytest.ini_options]
