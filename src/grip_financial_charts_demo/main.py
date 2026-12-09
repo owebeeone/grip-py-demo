@@ -5,10 +5,9 @@ from collections import ChainMap
 from importlib.util import find_spec
 
 from PySide6.QtWidgets import QApplication
-from pyrolyze.runtime import RenderContext, dirtyof
 from pyrolyze_qt6.engine import PySide6WidgetEngine
 from pyrolyze_qt6.generated_library import PySide6UiLibrary
-from pyrolyze_qt6.native_host import NativePySide6Host, QtRoot, QtUiPoster
+from pyrolyze_qt6.native_host import NativePySide6Host, QtRoot, mount_root
 
 from .history import sample_history, yahoo_history
 from .model import ChartRuntime
@@ -21,18 +20,7 @@ def build_app_root(runtime: ChartRuntime, source_label: str) -> QtRoot:
     app = QApplication.instance() or QApplication([])
     specs = ChainMap(WIDGET_SPECS, PySide6UiLibrary.WIDGET_SPECS)
     host = NativePySide6Host(app=app, engine=PySide6WidgetEngine(specs))
-    context = RenderContext()
-    root = QtRoot(host=host, context=context, poster=QtUiPoster.instance())
-    context.set_flush_poster(root.post_flush)
-    try:
-        context.mount(
-            lambda: financial_charts._pyrolyze_meta._func(context, dirtyof(), runtime, source_label)
-        )
-        root.reconcile()
-    except BaseException:
-        root.close()
-        raise
-    return root
+    return mount_root(financial_charts, runtime, source_label, host=host)
 
 
 def main() -> int:

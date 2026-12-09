@@ -10,8 +10,15 @@ from typing import Any
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
 
-from pyrolyze_qt6.native_host import create_host, reconcile_window_content
-from pyrolyze.runtime import AppContextKey, AppContextStore, RenderContext, dirtyof
+from pyrolyze_qt6.native_host import _show_attached_window_chrome, create_host, reconcile_window_content
+from pyrolyze.runtime import (
+    AppContextKey,
+    AppContextStore,
+    DirectRenderContext,
+    RenderContext,
+    dirtyof,
+    is_direct_mode,
+)
 
 from grip_pyrolyze import install_grip_session
 
@@ -58,21 +65,43 @@ class _UiFlushDispatcher(QObject):
             self._reconcile()
 
 
-def build_app_host() -> tuple[Any, RenderContext, DemoRuntime]:
+def build_app_host() -> tuple[Any, RenderContext | DirectRenderContext, DemoRuntime]:
     runtime = DemoRuntime()
     host = create_host()
     store = _build_app_context_store(runtime, host.app)
-    ctx = RenderContext(app_context_store=store)
+    direct = is_direct_mode()
+    ctx: RenderContext | DirectRenderContext
+    if direct:
+        def on_root_replaced(replaced: Any) -> None:
+            if host.root_node is None:
+                host.root_node = host.engine._to_widget_node(replaced)
+            else:
+                host.engine._sync_widget_node(host.root_node, replaced)
+            host.root_widget = host.root_node.widget
+            if host._shown and host.root_widget is not None:
+                host.root_widget.show()
+                _show_attached_window_chrome(host.root_widget)
+
+        ctx = DirectRenderContext(
+            engine=host.engine._engine,
+            app_context_store=store,
+            on_root_replaced=on_root_replaced,
+        )
+    else:
+        ctx = RenderContext(app_context_store=store)
     inspector: DemoInspector | None = None
 
     def reconcile_host() -> None:
-        reconcile_window_content(host, ctx.committed_ui())
+        if not direct:
+            assert isinstance(ctx, RenderContext)
+            reconcile_window_content(host, ctx.committed_ui())
         connect_editors(host.root_widget, runtime)
         runtime.release_unmounted_scopes()
         if inspector is not None:
             inspector.sync_page()
 
     def render_root() -> None:
+        assert isinstance(ctx, RenderContext)
         grip_pyrolyze_demo_app._pyrolyze_meta._func(ctx, dirtyof(), runtime)
 
     dispatcher = _UiFlushDispatcher(reconcile_host)
@@ -86,13 +115,24 @@ def build_app_host() -> tuple[Any, RenderContext, DemoRuntime]:
         tick_timer.deleteLater()
         if inspector is not None:
             inspector.close_panel()
-        runtime.close()
+        try:
+            if direct:
+                ctx.unmount()
+                host.root_node = None
+        finally:
+            runtime.close()
 
     cleanup_key = AppContextKey("Grip Pyrolyze demo", lambda _app: cleanup, close=lambda finish: finish())
     store.get(cleanup_key)
     ctx.set_flush_poster(dispatcher.post)
     try:
-        ctx.mount(render_root)
+        if direct:
+            assert isinstance(ctx, DirectRenderContext)
+            mounted = ctx.mount(grip_pyrolyze_demo_app, runtime)
+            host.root_node = host.engine._to_widget_node(mounted)
+            host.root_widget = host.root_node.widget
+        else:
+            ctx.mount(render_root)
         reconcile_host()
         inspector = DemoInspector(host.root_widget, runtime)
         tick_timer.start()
@@ -102,7 +142,7 @@ def build_app_host() -> tuple[Any, RenderContext, DemoRuntime]:
     return host, ctx, runtime
 
 
-def install_signal_handlers(host: Any, ctx: RenderContext) -> None:
+def install_signal_handlers(host: Any, ctx: RenderContext | DirectRenderContext) -> None:
     shutting_down = False
 
     def request_shutdown() -> None:

@@ -17,7 +17,10 @@ def test_pyrolyze_demo_build_app_host_mounts_root_window() -> None:
         assert isinstance(host.root_widget, QMainWindow)
         assert host.root_widget.windowTitle() == "Grip PyRolyze Demo"
         assert runtime.main_context is runtime.grok.main_presentation_context
-        assert len(ctx.committed_ui()) == 1
+        if hasattr(ctx, "committed_ui"):
+            assert len(ctx.committed_ui()) == 1
+        else:
+            assert host.root_node is not None
     finally:
         host.close()
         ctx.close_app_contexts()
@@ -129,6 +132,53 @@ def test_worker_flush_request_runs_on_ui_thread() -> None:
         host.app.processEvents()
         host.app.processEvents()
         assert calls == [threading.current_thread()]
+    finally:
+        host.close()
+        ctx.close_app_contexts()
+
+
+def test_description_editor_preserves_mid_string_cursor_and_text() -> None:
+    from PySide6.QtWidgets import QLineEdit
+    from grip_pyrolyze_demo.main import build_app_host
+
+    host, ctx, runtime = build_app_host()
+    try:
+        tab_btn = host.root_widget.findChild(QPushButton, "tabs:clock")
+        assert tab_btn is not None
+        tab_btn.click()
+        for _ in range(10):
+            host.app.processEvents()
+
+        desc = host.root_widget.findChild(QLineEdit, "clock:description")
+        stored = host.root_widget.findChild(QLabel, "description:stored")
+        assert desc is not None and stored is not None
+
+        orig = desc.text()
+        mid = len(orig) // 2
+        desc.setCursorPosition(mid)
+        desc.insert("X")
+        for _ in range(10):
+            host.app.processEvents()
+
+        expected_x = orig[:mid] + "X" + orig[mid:]
+        assert desc.text() == expected_x
+        assert desc.cursorPosition() == mid + 1
+        assert stored.text() == f"Stored value: {expected_x}"
+
+        # Background clock ticks while editing must not snap text or cursor back.
+        runtime.tick()
+        for _ in range(10):
+            host.app.processEvents()
+        assert desc.text() == expected_x
+        assert desc.cursorPosition() == mid + 1
+
+        desc.insert("Y")
+        for _ in range(10):
+            host.app.processEvents()
+        expected_xy = orig[:mid] + "XY" + orig[mid:]
+        assert desc.text() == expected_xy
+        assert desc.cursorPosition() == mid + 2
+        assert stored.text() == f"Stored value: {expected_xy}"
     finally:
         host.close()
         ctx.close_app_contexts()

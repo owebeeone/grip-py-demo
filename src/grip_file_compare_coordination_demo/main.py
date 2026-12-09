@@ -8,8 +8,8 @@ from PySide6.QtWidgets import QMainWindow
 from grip_core import create_atom_value_tap
 from grip_file_compare_demo.model import FileCompareRuntime
 from grip_pyrolyze import install_grip_session
-from pyrolyze.runtime import AppContextStore, RenderContext, dirtyof
-from pyrolyze_qt6.native_host import QtRoot, QtUiPoster, create_host
+from pyrolyze.runtime import AppContextStore, DirectRenderContext, RenderContext, dirtyof, is_direct_mode
+from pyrolyze_qt6.native_host import QtRoot, QtUiPoster, _show_attached_window_chrome, create_host
 
 from .model import GUTTER_PORT, PANE_PORT, CoordinationRuntime
 
@@ -48,6 +48,35 @@ def build_app_root(runtime: CoordinationRuntime) -> QtRoot:
     for side, context in runtime.panes.items():
         context.register_tap(create_atom_value_tap(PANE_PORT, initial=EditorPort(runtime, side, poster)))
     runtime.grok.main_home_context.register_tap(create_atom_value_tap(GUTTER_PORT, initial=GutterPort(runtime)))
+
+    if is_direct_mode():
+        def on_root_replaced(replaced: object) -> None:
+            if host.root_node is None:
+                host.root_node = host.engine._to_widget_node(replaced)
+            else:
+                host.engine._sync_widget_node(host.root_node, replaced)
+            host.root_widget = host.root_node.widget
+            if host._shown and host.root_widget is not None:
+                host.root_widget.show()
+                _show_attached_window_chrome(host.root_widget)
+
+        direct_ctx = DirectRenderContext(
+            engine=host.engine._engine,
+            app_context_store=store,
+            on_root_replaced=on_root_replaced,
+        )
+        root = QtRoot(host=host, context=direct_ctx, poster=poster)
+        direct_ctx.set_flush_poster(root.post_flush)
+        try:
+            close_guard = _ConfirmClose(runtime.files, root)
+            install_file_actions(runtime.files, undo=runtime.undo)
+            mounted = direct_ctx.mount(comparison_window, runtime.files, close_guard)
+            host.root_node = host.engine._to_widget_node(mounted)
+            host.root_widget = host.root_node.widget
+        except BaseException:
+            root.close()
+            raise
+        return root
 
     context = RenderContext(app_context_store=store)
     root = QtRoot(host=host, context=context, poster=poster)

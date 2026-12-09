@@ -6,10 +6,9 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 from grip_pyrolyze import install_grip_session
-from pyrolyze.runtime import AppContextStore, RenderContext, dirtyof
 from pyrolyze_qt6.engine import PySide6WidgetEngine
 from pyrolyze_qt6.generated_library import PySide6UiLibrary
-from pyrolyze_qt6.native_host import NativePySide6Host, QtRoot, QtUiPoster
+from pyrolyze_qt6.native_host import NativePySide6Host, QtRoot, mount_root
 
 from .model import FileCompareRuntime
 
@@ -22,19 +21,15 @@ def build_app_root(runtime: FileCompareRuntime) -> QtRoot:
     app = QApplication.instance() or QApplication([])
     specs = ChainMap(WINDOW_SPECS, WIDGET_SPECS, PySide6UiLibrary.WIDGET_SPECS)
     host = NativePySide6Host(app=app, engine=PySide6WidgetEngine(specs))
-    store = AppContextStore(host_app=app)
-    install_grip_session(store, runtime.grok, main_presentation_context=runtime.context)
-    context = RenderContext(app_context_store=store)
-    root = QtRoot(host=host, context=context, poster=QtUiPoster.instance())
-    context.set_flush_poster(root.post_flush)
-    try:
-        install_file_actions(runtime)
-        context.mount(lambda: file_compare._pyrolyze_meta._func(context, dirtyof(), runtime))
-        root.reconcile()
-    except BaseException:
-        root.close()
-        raise
-    return root
+    install_file_actions(runtime)
+    return mount_root(
+        file_compare,
+        runtime,
+        host=host,
+        configure_store=lambda store: install_grip_session(
+            store, runtime.grok, main_presentation_context=runtime.context
+        ),
+    )
 
 
 def main() -> int:
