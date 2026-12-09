@@ -8,12 +8,13 @@ from functools import partial
 
 from PySide6.QtWidgets import QBoxLayout
 
-from grip_pyrolyze import use_grip
+from grip_pyrolyze import push_grip_context, use_grip
 from pyrolyze.api import MISSING, keyed, pyrolyze
 from pyrolyze_qt6.generated_library import PySide6UiLibrary as Qt
 
-from .coin_scopes import CoinScopes
+from .coin_scopes import COIN_PRODUCTS, COIN_SOURCE_LABELS, push_coin_scope, set_coin_product, set_coin_source
 from .demo_runtime import DemoRuntime
+from .grips import CoinGrips
 from .guides import GUIDES
 
 
@@ -223,27 +224,29 @@ def _coin_price(price: float | None) -> str:
 
 
 @pyrolyze
-def coin_column(coins: CoinScopes, column: str) -> None:
-    context = coins.contexts[column]
-    source = use_grip(coins.grips.COIN_SOURCE, context)
-    product = use_grip(coins.grips.COIN_PRODUCT, context)
-    price = use_grip(coins.grips.COIN_PRICE_USD, context)
-    volume = use_grip(coins.grips.COIN_VOLUME, context)
-    exchange = use_grip(coins.grips.COIN_EXCHANGE, context)
-    status = use_grip(coins.grips.COIN_STATUS, context)
-    updated = use_grip(coins.grips.COIN_UPDATED_AT, context)
+def coin_column(column: str) -> None:
+    source_tap = use_grip(CoinGrips.COIN_SOURCE_TAP)
+    product_tap = use_grip(CoinGrips.COIN_PRODUCT_TAP)
+    source = use_grip(CoinGrips.COIN_SOURCE)
+    product = use_grip(CoinGrips.COIN_PRODUCT)
+    price = use_grip(CoinGrips.COIN_PRICE_USD)
+    volume = use_grip(CoinGrips.COIN_VOLUME)
+    exchange = use_grip(CoinGrips.COIN_EXCHANGE)
+    status = use_grip(CoinGrips.COIN_STATUS)
+    updated = use_grip(CoinGrips.COIN_UPDATED_AT)
     with Qt.CQGroupBox(f"Market {column}"):
         with Qt.CQVBoxLayout():
             Qt.CQLabel("Source")
             Qt.CQComboBox(
-                items=tuple(coins.sources.values()), currentText=coins.sources.get(source or "mock", "MockCoin"),
+                items=tuple(COIN_SOURCE_LABELS.values()),
+                currentText=COIN_SOURCE_LABELS.get(source or "mock", "MockCoin"),
                 objectName=f"coins:{column}:source",
-                on_currentTextChanged=partial(coins.set_source, column),
+                on_currentTextChanged=partial(set_coin_source, source_tap),
             )
             Qt.CQLabel("Product")
             Qt.CQComboBox(
-                items=coins.products, currentText=product or "", objectName=f"coins:{column}:product",
-                on_currentTextChanged=partial(coins.set_product, column),
+                items=COIN_PRODUCTS, currentText=product or "", objectName=f"coins:{column}:product",
+                on_currentTextChanged=partial(set_coin_product, product_tap),
             )
             Qt.CQLabel(f"Price (USD): {_coin_price(price)}", objectName=f"coins:{column}:price")
             Qt.CQLabel(f"Volume: {f'{volume:,.2f}' if volume is not None else '-'}")
@@ -253,10 +256,10 @@ def coin_column(coins: CoinScopes, column: str) -> None:
 
 
 @pyrolyze
-def coin_panel(coins: CoinScopes) -> None:
+def coin_panel() -> None:
     with Qt.CQHBoxLayout(objectName="coins:panel"):
-        coin_column(coins, "A")
-        coin_column(coins, "B")
+        push_coin_scope("A", coin_column)
+        push_coin_scope("B", coin_column)
 
 
 @pyrolyze
@@ -283,5 +286,5 @@ def grip_pyrolyze_demo_app(runtime: DemoRuntime) -> None:
                         calculator_panel(runtime)
                     elif current_tab == "weather":
                         weather_panel(runtime)
-                    elif runtime.coins is not None:
-                        coin_panel(runtime.coins)
+                    elif current_tab == "coins" and runtime.coins is not None:
+                        push_grip_context(runtime.coins.name, coin_panel)

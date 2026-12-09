@@ -1,6 +1,17 @@
-"""Independent matching contexts for the existing Grip coin providers."""
+#@pyrolyze
+"""Independent matching contexts for the GRIP coin providers."""
 
-from grip_core import GripContext, MatchingContext, QueryBinding, create_atom_value_tap, with_one_of
+from grip_core import (
+    GripContext,
+    MatchingContext,
+    QueryBinding,
+    Tap,
+    create_atom_value_tap,
+    create_multi_atom_value_tap,
+    with_one_of,
+)
+from grip_pyrolyze import GRIP_CONTEXT_KEY, use_grip_app_context
+from pyrolyze.api import ComponentRef, app_context_override, pyrolyze
 
 from grip_py_demo.shared.cointaps import (
     BinanceCoinTapFactory,
@@ -9,7 +20,7 @@ from grip_py_demo.shared.cointaps import (
     MockCoinTapFactory,
 )
 
-from .grips import CoinGrips
+from .grips import CoinAtomHandle, CoinGrips
 
 
 _PROVIDERS = (
@@ -17,27 +28,54 @@ _PROVIDERS = (
     ("coinbase", "Coinbase", CoinbaseCoinTapFactory),
     ("binance", "Binance", BinanceCoinTapFactory),
 )
+COIN_SOURCE_LABELS = {source: label for source, label, _factory in _PROVIDERS}
+
+
+@pyrolyze
+def push_coin_scope(column: str, func: ComponentRef[...]) -> None:
+    parent = use_grip_app_context()
+    market = parent.get_grip_consumer_context().get_or_create_matching_context(f"market:{column}")
+    with app_context_override[GRIP_CONTEXT_KEY](market):
+        func(column=column)
+
+
+def set_coin_source(tap: CoinAtomHandle | None, label: str) -> None:
+    if tap is None:
+        return
+    for source, display in COIN_SOURCE_LABELS.items():
+        if label == display:
+            tap.set(source)
+            return
+
+
+def set_coin_product(tap: CoinAtomHandle | None, product: str) -> None:
+    if tap is not None and product in COIN_PRODUCTS:
+        tap.set(product)
 
 
 class CoinScopes:
-    products = COIN_PRODUCTS
-    sources = {source: label for source, label, _factory in _PROVIDERS}
     grips = CoinGrips
 
     def __init__(self, parent: GripContext, visit: int) -> None:
+        self.name = f"coins:{visit}"
+        page = parent.get_or_create_child_context(self.name)
+        self._page: GripContext | None = page  # The parent's named-child cache is weak.
         self.contexts: dict[str, MatchingContext] = {}
-        self._source_taps = {}
-        self._product_taps = {}
+        self._taps: dict[str, tuple[Tap, ...]] = {}
         for column, product in (("A", "BTC-USD"), ("B", "ETH-USD")):
-            context = parent.get_or_create_matching_context(f"coins:{visit}:{column}")
+            context = page.get_or_create_matching_context(f"market:{column}")
             home = context.get_grip_home_context()
             source_tap = create_atom_value_tap(self.grips.COIN_SOURCE, initial="mock")
             product_tap = create_atom_value_tap(self.grips.COIN_PRODUCT, initial=product)
-            home.register_tap(source_tap)
-            home.register_tap(product_tap)
+            handle_tap = create_multi_atom_value_tap({
+                self.grips.COIN_SOURCE_TAP: CoinAtomHandle(source_tap),
+                self.grips.COIN_PRODUCT_TAP: CoinAtomHandle(product_tap),
+            })
+            taps = (source_tap, product_tap, handle_tap)
+            for tap in taps:
+                home.register_tap(tap)
             self.contexts[column] = context
-            self._source_taps[column] = source_tap
-            self._product_taps[column] = product_tap
+            self._taps[column] = taps
             for source, _label, factory in _PROVIDERS:
                 context.add_binding(QueryBinding(
                     id=f"coin-{source}",
@@ -46,27 +84,13 @@ class CoinScopes:
                     base_score=5,
                 ))
 
-    def set_source(self, column: str, label: str) -> None:
-        tap = self._source_taps.get(column)
-        if tap is None:
-            return
-        for source, display in self.sources.items():
-            if label == display:
-                tap.set(source)
-                return
-
-    def set_product(self, column: str, product: str) -> None:
-        tap = self._product_taps.get(column)
-        if tap is not None and product in self.products:
-            tap.set(product)
-
     def close(self) -> None:
         for column, context in self.contexts.items():
-            for source in self.sources:
+            for source in COIN_SOURCE_LABELS:
                 context.remove_binding(f"coin-{source}")
             home = context.get_grip_home_context()
-            home.unregister_tap(self._source_taps[column])
-            home.unregister_tap(self._product_taps[column])
+            for tap in self._taps[column]:
+                home.unregister_tap(tap)
         self.contexts.clear()
-        self._source_taps.clear()
-        self._product_taps.clear()
+        self._taps.clear()
+        self._page = None

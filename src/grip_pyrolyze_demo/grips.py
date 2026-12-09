@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-from grip_core import Grip
+from grip_core import AtomValueTap, Grip
 from grip_py_demo.shared.cointaps import CoinSource
 from grip_py_demo.shared.taps import ProviderName
 from grip_pyrolyze import define_grip
@@ -106,11 +107,27 @@ class WeatherGrips:
     GEO_LABEL: Grip[str] = define_grip("Geo.Label", "")
 
 
+@dataclass(frozen=True, eq=False)
+class CoinAtomHandle:
+    """Expose an atom's setter without exposing its graph to the inspector's repr."""
+
+    _tap: AtomValueTap = field(repr=False)
+
+    def set(self, value: str) -> None:
+        self._tap.set(value)
+
+
 class CoinGrips:
     """Coin stream grips defined once as class-level constants."""
 
     COIN_SOURCE: Grip[CoinSource] = define_grip("Coin.Source", "mock")
     COIN_PRODUCT: Grip[str] = define_grip("Coin.Product", "BTC-USD")
+    COIN_SOURCE_TAP: Grip[CoinAtomHandle | None] = define_grip(
+        "Coin.SourceTap", value_type=CoinAtomHandle,
+    )
+    COIN_PRODUCT_TAP: Grip[CoinAtomHandle | None] = define_grip(
+        "Coin.ProductTap", value_type=CoinAtomHandle,
+    )
     COIN_PRICE_USD: Grip[float | None] = define_grip(
         "Coin.PriceUsd",
         value_type=float,

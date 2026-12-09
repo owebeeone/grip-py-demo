@@ -7,12 +7,15 @@ from collections.abc import Callable
 from datetime import datetime
 from functools import partial
 
-from grip_pyrolyze import use_grip
+from grip_pyrolyze import push_grip_context, use_grip
 from pyrolyze.api import MISSING, keyed, mount, pyrolyze
 from pyrolyze_tk.generated_library import TkinterUiLibrary as Tk
 
-from grip_pyrolyze_demo.coin_scopes import CoinScopes
+from grip_pyrolyze_demo.coin_scopes import (
+    COIN_PRODUCTS, COIN_SOURCE_LABELS, push_coin_scope, set_coin_product, set_coin_source,
+)
 from grip_pyrolyze_demo.demo_runtime import DemoRuntime
+from grip_pyrolyze_demo.grips import CoinGrips
 from grip_pyrolyze_demo.guides import GUIDES
 
 from .bindings import bind_choice, bind_editor, identify_widget
@@ -257,27 +260,28 @@ def weather_panel(runtime: DemoRuntime) -> None:
 
 
 @pyrolyze
-def coin_column(coins: CoinScopes, column: str) -> None:
-    context = coins.contexts[column]
-    grips = coins.grips
-    source = use_grip(grips.COIN_SOURCE, context)
-    product = use_grip(grips.COIN_PRODUCT, context)
-    price = use_grip(grips.COIN_PRICE_USD, context)
-    volume = use_grip(grips.COIN_VOLUME, context)
-    exchange = use_grip(grips.COIN_EXCHANGE, context)
-    status = use_grip(grips.COIN_STATUS, context)
-    updated = use_grip(grips.COIN_UPDATED_AT, context)
+def coin_column(column: str) -> None:
+    source_tap = use_grip(CoinGrips.COIN_SOURCE_TAP)
+    product_tap = use_grip(CoinGrips.COIN_PRODUCT_TAP)
+    source = use_grip(CoinGrips.COIN_SOURCE)
+    product = use_grip(CoinGrips.COIN_PRODUCT)
+    price = use_grip(CoinGrips.COIN_PRICE_USD)
+    volume = use_grip(CoinGrips.COIN_VOLUME)
+    exchange = use_grip(CoinGrips.COIN_EXCHANGE)
+    status = use_grip(CoinGrips.COIN_STATUS)
+    updated = use_grip(CoinGrips.COIN_UPDATED_AT)
     with Tk.CLabelFrame(text=f"Market {column}", padx=10, pady=8):
         with mount(Tk.mounts.pack(fill="x", pady=2)):
             Tk.CTtkLabel(text="Source")
             Tk.CCombobox(
-                values=tuple(coins.sources.values()), text=coins.sources.get(source or "mock", "MockCoin"),
-                state="readonly", on_mount=partial(bind_choice, f"coins:{column}:source", partial(coins.set_source, column)),
+                values=tuple(COIN_SOURCE_LABELS.values()),
+                text=COIN_SOURCE_LABELS.get(source or "mock", "MockCoin"), state="readonly",
+                on_mount=partial(bind_choice, f"coins:{column}:source", partial(set_coin_source, source_tap)),
             )
             Tk.CTtkLabel(text="Product")
             Tk.CCombobox(
-                values=coins.products, text=product or "", state="readonly",
-                on_mount=partial(bind_choice, f"coins:{column}:product", partial(coins.set_product, column)),
+                values=COIN_PRODUCTS, text=product or "", state="readonly",
+                on_mount=partial(bind_choice, f"coins:{column}:product", partial(set_coin_product, product_tap)),
             )
             Tk.CTtkLabel(
                 text=f"Price (USD): {_coin_price(price)}", on_mount=partial(identify_widget, f"coins:{column}:price"),
@@ -291,11 +295,11 @@ def coin_column(coins: CoinScopes, column: str) -> None:
 
 
 @pyrolyze
-def coin_panel(coins: CoinScopes) -> None:
+def coin_panel() -> None:
     with Tk.CTtkFrame(on_mount=partial(identify_widget, "coins:panel")):
         with mount(Tk.mounts.pack(side="left", fill="both", expand=True, padx=(0, 6))):
-            coin_column(coins, "A")
-            coin_column(coins, "B")
+            push_coin_scope("A", coin_column)
+            push_coin_scope("B", coin_column)
 
 
 @pyrolyze
@@ -316,4 +320,4 @@ def grip_pyrolyze_tk_demo_app(runtime: DemoRuntime, open_inspector: Callable[[],
                 elif current_tab == "weather":
                     weather_panel(runtime)
                 elif current_tab == "coins" and runtime.coins is not None:
-                    coin_panel(runtime.coins)
+                    push_grip_context(runtime.coins.name, coin_panel)

@@ -1,6 +1,7 @@
 """Drive the Tk edition through its native controls."""
 
-from collections.abc import Callable
+from asyncio import Event
+from collections.abc import AsyncIterator, Callable
 from time import monotonic, sleep
 
 import pytest
@@ -25,6 +26,7 @@ def test_native_tabs_and_scoped_demo_values(
 
     import websockets
 
+    from grip_py_demo.shared import cointaps
     from grip_pyrolyze_tk_demo.main import build_app_host
 
     unexpected_connections: list[str] = []
@@ -33,7 +35,16 @@ def test_native_tabs_and_scoped_demo_values(
         unexpected_connections.append(url)
         raise RuntimeError("Tk demo tests must not open real websockets")
 
+    alternate_price = 4321.25
+    alternate_products: list[str | None] = []
+
+    async def binance_stream(product: str | None, cancel_event: Event) -> AsyncIterator[cointaps.CoinTick]:
+        alternate_products.append(product)
+        yield cointaps.CoinTick(alternate_price, 12.0, "Binance", "streaming", None)
+        await cancel_event.wait()
+
     monkeypatch.setattr(websockets, "connect", refuse_websocket)
+    monkeypatch.setattr(cointaps, "_binance_stream", binance_stream)
     host, ctx, runtime = build_app_host()
     try:
         host.show()
@@ -139,12 +150,31 @@ def test_native_tabs_and_scoped_demo_values(
             "Column A did not show a price for the new coin",
         )
         assert combobox("coins:B:product").get() == "ETH-USD"
+        select("coins:A:source", "Binance")
+        wait_for(lambda: coin_price("A") == alternate_price, "Column A did not switch to the alternate source")
+        assert alternate_products == ["SOL-USD"]
+        assert combobox("coins:A:product").get() == "SOL-USD"
+        assert combobox("coins:B:source").get() == "MockCoin"
+        assert combobox("coins:B:product").get() == "ETH-USD"
+        assert 0 < coin_price("B") < alternate_price
         consumers = [context.get_grip_consumer_context() for context in scopes.contexts.values()]
         click("tabs:overview")
         wait_for(lambda: runtime.coins is None, "Leaving Coins did not release the scoped streams")
         assert scopes.contexts == {}
         for consumer in consumers:
             assert consumer.get_live_drip_for_grip(scopes.grips.COIN_PRICE_USD) is None
+
+        click("tabs:coins")
+        wait_for(
+            lambda: all(coin_price(column) > 0 for column in ("A", "B")),
+            "Revisiting Coins did not start fresh mock streams",
+        )
+        assert runtime.coins is not scopes
+        for column, product in (("A", "BTC-USD"), ("B", "ETH-USD")):
+            assert combobox(f"coins:{column}:source").get() == "MockCoin"
+            assert combobox(f"coins:{column}:product").get() == product
+        assert coin_price("A") > btc_price / 2
+        assert alternate_products == ["SOL-USD"]
 
         click("tabs:clock")
         click("header:inspector")
