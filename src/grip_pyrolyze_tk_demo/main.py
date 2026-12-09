@@ -10,15 +10,32 @@ import signal
 from tkinter import Event, TclError
 
 from grip_pyrolyze import install_grip_session
-from pyrolyze.runtime import AppContextKey, AppContextStore, RenderContext, dirtyof
-from pyrolyze_tk.native_host import NativeTkinterHost, create_host, reconcile_window_content
+from pyrolyze.runtime import (
+    AppContextKey,
+    AppContextStore,
+    DirectRenderContext,
+    RenderContext,
+    dirtyof,
+    is_direct_mode,
+)
+from pyrolyze_tk.native_host import (
+    NativeTkinterHost,
+    _sync_direct_root,
+    create_host,
+    reconcile_window_content,
+)
 
 from grip_pyrolyze_demo.demo_runtime import DemoRuntime
 
 
 def _build_app_host(
     initial_time: datetime | None,
-) -> tuple[NativeTkinterHost, RenderContext, DemoRuntime, Callable[[Callable[[], None]], None]]:
+) -> tuple[
+    NativeTkinterHost,
+    RenderContext | DirectRenderContext,
+    DemoRuntime,
+    Callable[[Callable[[], None]], None],
+]:
     from .inspection import DemoInspector
     from .ui import grip_pyrolyze_tk_demo_app
 
@@ -32,7 +49,16 @@ def _build_app_host(
     root = host.root
     store = AppContextStore(host_app=root)
     install_grip_session(store, runtime.grok, main_presentation_context=runtime.main_context)
-    ctx = RenderContext(app_context_store=store)
+    direct = is_direct_mode()
+    ctx: RenderContext | DirectRenderContext
+    if direct:
+        ctx = DirectRenderContext(
+            engine=host.engine._engine,
+            app_context_store=store,
+            on_root_replaced=lambda replaced: _sync_direct_root(host, replaced),
+        )
+    else:
+        ctx = RenderContext(app_context_store=store)
     callbacks: SimpleQueue[Callable[[], None]] = SimpleQueue()
     active = True
     destroying = False
@@ -46,7 +72,9 @@ def _build_app_host(
             callbacks.put(callback)
 
     def reconcile() -> None:
-        reconcile_window_content(host, ctx.committed_ui())
+        if not direct:
+            assert isinstance(ctx, RenderContext)
+            reconcile_window_content(host, ctx.committed_ui())
         runtime.release_unmounted_scopes()
         if inspector is not None:
             inspector.sync_page()
@@ -97,7 +125,14 @@ def _build_app_host(
                 close.callback(host.close)
             if inspector is not None:
                 close.callback(inspector.close_panel)
-            ctx.unmount()
+            try:
+                ctx.unmount()
+            finally:
+                if direct:
+                    # DirectRenderContext.unmount() owns native teardown; clear
+                    # host.root_node so host.close() only destroys the Tk root.
+                    host.root_node = None
+                    host.root_widget = None
 
     def root_destroyed(event: Event) -> None:
         nonlocal destroying
@@ -116,9 +151,15 @@ def _build_app_host(
         inspector = DemoInspector(root, runtime)
         root.protocol("WM_DELETE_WINDOW", ctx.close_app_contexts)
         root.bind("<Destroy>", root_destroyed, add="+")
-        ctx.mount(lambda: grip_pyrolyze_tk_demo_app._pyrolyze_meta._func(
-            ctx, dirtyof(), runtime, inspector.open_panel,
-        ))
+        if direct:
+            assert isinstance(ctx, DirectRenderContext)
+            mounted = ctx.mount(grip_pyrolyze_tk_demo_app, runtime, inspector.open_panel)
+            _sync_direct_root(host, mounted)
+        else:
+            assert isinstance(ctx, RenderContext)
+            ctx.mount(lambda: grip_pyrolyze_tk_demo_app._pyrolyze_meta._func(
+                ctx, dirtyof(), runtime, inspector.open_panel,
+            ))
         reconcile()
         drain_job = root.after(16, drain)
         tick_job = root.after(1000, tick)
@@ -130,7 +171,7 @@ def _build_app_host(
 
 def build_app_host(
     *, initial_time: datetime | None = None,
-) -> tuple[NativeTkinterHost, RenderContext, DemoRuntime]:
+) -> tuple[NativeTkinterHost, RenderContext | DirectRenderContext, DemoRuntime]:
     host, ctx, runtime, _post = _build_app_host(initial_time)
     return host, ctx, runtime
 

@@ -2,6 +2,9 @@
 
 from asyncio import Event
 from collections.abc import AsyncIterator, Callable
+import os
+import subprocess
+import sys
 from time import monotonic, sleep
 
 import pytest
@@ -28,6 +31,7 @@ def test_native_tabs_and_scoped_demo_values(
 
     from grip_py_demo.shared import cointaps
     from grip_pyrolyze_tk_demo.main import build_app_host
+    from pyrolyze.runtime import DirectRenderContext, RenderContext, is_direct_mode
 
     unexpected_connections: list[str] = []
 
@@ -46,6 +50,10 @@ def test_native_tabs_and_scoped_demo_values(
     monkeypatch.setattr(websockets, "connect", refuse_websocket)
     monkeypatch.setattr(cointaps, "_binance_stream", binance_stream)
     host, ctx, runtime = build_app_host()
+    if is_direct_mode():
+        assert isinstance(ctx, DirectRenderContext)
+    else:
+        assert isinstance(ctx, RenderContext)
     try:
         host.show()
         window = host.root
@@ -194,3 +202,21 @@ def test_native_tabs_and_scoped_demo_values(
 
     assert real_http_requests == []
     assert unexpected_connections == []
+
+
+def test_native_tabs_and_scoped_demo_values_direct_mode() -> None:
+    if os.environ.get("PYROLYZE_RUNTIME_MODE") == "direct":
+        pytest.skip("already running in direct mode")
+    env = dict(os.environ)
+    env["PYROLYZE_RUNTIME_MODE"] = "direct"
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", __file__, "-k", "test_native_tabs_and_scoped_demo_values and not direct_mode"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0, (
+        f"Direct Mode Tk demo subprocess failed (rc={proc.returncode})\n"
+        f"--- STDOUT ---\n{proc.stdout}\n--- STDERR ---\n{proc.stderr}"
+    )
