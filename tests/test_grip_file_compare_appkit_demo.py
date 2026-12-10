@@ -227,6 +227,13 @@ def test_navigation_and_linked_scrolling(make_window) -> None:
     controls = window.controls()
     window.wait_for(lambda: window.status() == "Change 1 of 2", "the comparison")
     left, right = window.controller("left"), window.controller("right")
+    _, gutter, _ = window.editors()
+    pump(0.1)
+    assert isinstance(gutter.nextResponder(), native._GutterScrollResponder)
+    assert gutter.nextResponder().nextResponder() == gutter.superview()
+    for side in ("left", "right"):
+        scroll = window.scroll(side)
+        assert scroll.verticalScroller().scrollerStyle() == AppKit.NSScrollerStyleOverlay
 
     # Next scrolls both panes to the change, with a little context above it.
     fire(controls["next"])

@@ -22,6 +22,8 @@ import weakref
 
 import AppKit
 from Foundation import NSNotificationCenter, NSObject
+import objc
+from PyObjCTools import AppHelper
 
 from grip_file_compare_demo.model import FileCompareRuntime, Hunk, Side
 from grip_pyrolyze import BufferedTextInput
@@ -127,6 +129,19 @@ class _UndoResponder(AppKit.NSResponder):
         return self.manager
 
 
+class _GutterScrollResponder(AppKit.NSResponder):
+    """Forward wheel events from the gutter to an editor's native scroll view."""
+
+    def scrollWheel_(self, event):
+        surface = self.surface()
+        if surface is not None and surface.panes:
+            # Use the taller document so a file that fits does not stop the other from scrolling.
+            pane = max(surface.panes.values(), key=lambda pane: pane.text_view.frame().size.height)
+            pane.scroll.scrollWheel_(event)
+        else:
+            objc.super(_GutterScrollResponder, self).scrollWheel_(event)
+
+
 class _LineNumberRuler(AppKit.NSRulerView):
     """Line numbers beside an editor, with the change bands repeated behind them."""
 
@@ -222,6 +237,17 @@ class _Pane:
         scroll.setVerticalRulerView_(self.ruler)
         scroll.setHasVerticalRuler_(True)
         scroll.setRulersVisible_(True)
+        scroll.setScrollerStyle_(AppKit.NSScrollerStyleOverlay)
+
+        def use_overlay_scrollers() -> None:
+            current = owner()
+            if current is not None and current.panes.get(side) is self:
+                scroll.setScrollerStyle_(AppKit.NSScrollerStyleOverlay)
+
+        # AppKit may reapply the system preference, including during the first run loop.
+        self.scroller_observer = _observer(lambda: AppHelper.callAfter(use_overlay_scrollers))
+        center.addObserver_selector_name_object_(
+            self.scroller_observer, "changed:", AppKit.NSPreferredScrollerStyleDidChangeNotification, None)
 
         def redraw() -> None:
             current = owner()
@@ -246,9 +272,11 @@ class _Pane:
         center.removeObserver_(self.undo_observer)
         center.removeObserver_(self.view_observer)
         center.removeObserver_(self.text_observer)
+        center.removeObserver_(self.scroller_observer)
         self.undo_observer.callback = None
         self.view_observer.callback = None
         self.text_observer.callback = None
+        self.scroller_observer.callback = None
         self.ruler.bands = None
         self.scroll.setRulersVisible_(False)
         self.scroll.setHasVerticalRuler_(False)
@@ -279,6 +307,7 @@ class CompareSurface:
         self.gutter = None
         self._gutter_observer: _Observer | None = None
         self._gutter_click: _Observer | None = None
+        self._gutter_scroll: _GutterScrollResponder | None = None
         self._recognizer = None
         self._layer = None
         self._paths: list[tuple[int, Hunk, AppKit.NSBezierPath]] = []
@@ -342,6 +371,18 @@ class CompareSurface:
         view.setPostsFrameChangedNotifications_(True)
         owner = weakref.ref(self)
 
+        def install_scroll_responder() -> None:
+            current = owner()
+            if current is not None and current.gutter is view and current._gutter_scroll is None:
+                # The view's superview becomes its next responder during placement.
+                responder = _GutterScrollResponder.alloc().init()
+                responder.surface = owner
+                responder.setNextResponder_(view.nextResponder())
+                view.setNextResponder_(responder)
+                current._gutter_scroll = responder
+
+        AppHelper.callAfter(install_scroll_responder)
+
         def redraw() -> None:
             current = owner()
             if current is not None:
@@ -375,6 +416,9 @@ class CompareSurface:
         self._gutter_observer.callback = None
         self._gutter_click.click = None
         view.removeGestureRecognizer_(self._recognizer)
+        if self._gutter_scroll is not None and view.nextResponder() is self._gutter_scroll:
+            view.setNextResponder_(self._gutter_scroll.nextResponder())
+        self._gutter_scroll = None
         self.gutter = None
         self._gutter_observer = self._gutter_click = self._recognizer = None
 
