@@ -156,14 +156,14 @@ def test_description_editor_preserves_mid_string_cursor_and_text() -> None:
         orig = desc.text()
         mid = len(orig) // 2
         desc.setCursorPosition(mid)
-        desc.insert("X")
+        desc.insert("x")
         for _ in range(10):
             host.app.processEvents()
 
-        expected_x = orig[:mid] + "X" + orig[mid:]
+        expected_x = orig[:mid] + "x" + orig[mid:]
         assert desc.text() == expected_x
         assert desc.cursorPosition() == mid + 1
-        assert stored.text() == f"Stored value: {expected_x}"
+        assert stored.text() == f"Stored value: {expected_x.upper()}"
 
         # Background clock ticks while editing must not snap text or cursor back.
         runtime.tick()
@@ -172,13 +172,16 @@ def test_description_editor_preserves_mid_string_cursor_and_text() -> None:
         assert desc.text() == expected_x
         assert desc.cursorPosition() == mid + 1
 
-        desc.insert("Y")
+        desc.insert("y")
+        desc.insert("z")
         for _ in range(10):
             host.app.processEvents()
-        expected_xy = orig[:mid] + "XY" + orig[mid:]
-        assert desc.text() == expected_xy
-        assert desc.cursorPosition() == mid + 2
-        assert stored.text() == f"Stored value: {expected_xy}"
+        expected_xyz = orig[:mid] + "xyz" + orig[mid:]
+        assert desc.text() == expected_xyz
+        assert desc.cursorPosition() == mid + 3
+        assert stored.text() == f"Stored value: {expected_xyz.upper()}"
+        desc.editingFinished.emit()
+        assert desc.text() == expected_xyz.upper()
     finally:
         host.close()
         ctx.close_app_contexts()

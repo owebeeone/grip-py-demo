@@ -44,9 +44,17 @@ def bind_editor(
             widget.delete(0, "end")
             widget.insert(0, observed)
 
-    # Keep draft updates and normalization on the entry's native input events.
+    # The widget binding runs before TEntry edits the text. The extra tag
+    # runs after TEntry, so a render between press and release sees the draft.
+    tag = "GripDemoEntryAfterEdit"
+    tags = list(widget.bindtags())
+    tags.insert(tags.index(widget.winfo_class()) + 1, tag)
+    widget.bindtags(tuple(tags))
+    for sequence in ("<KeyPress>", "<<Cut>>", "<<Paste>>", "<<Clear>>"):
+        widget.bind(sequence, remember, add="+")
+        widget.bind_class(tag, sequence, "event generate %W <<GripDemoDraftChanged>>")
+    widget.bind("<<GripDemoDraftChanged>>", report, add="+")
     widget.bind("<FocusIn>", remember, add="+")
-    widget.bind("<KeyPress>", remember, add="+")
     widget.bind("<KeyRelease>", report, add="+")
     widget.bind("<FocusOut>", commit, add="+")
     widget.bind("<Return>", commit, add="+")

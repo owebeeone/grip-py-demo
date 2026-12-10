@@ -9,7 +9,7 @@ from functools import partial
 from PySide6.QtWidgets import QBoxLayout
 
 from grip_pyrolyze import push_grip_context, use_grip
-from pyrolyze.api import MISSING, keyed, pyrolyze
+from pyrolyze.api import keyed, pyrolyze
 from pyrolyze_qt6.generated_library import PySide6UiLibrary as Qt
 
 from .coin_scopes import COIN_PRODUCTS, COIN_SOURCE_LABELS, push_coin_scope, set_coin_product, set_coin_source
@@ -102,7 +102,7 @@ def description_editor(runtime: DemoRuntime) -> None:
         with Qt.CQVBoxLayout():
             Qt.CQLabel("Description")
             Qt.CQLineEdit(
-                text=MISSING if runtime.description_editing else (description or ""),
+                text=runtime.description_input.value_for_model(description or ""),
                 objectName="clock:description",
                 accessibleName="Description",
             )
@@ -126,7 +126,7 @@ def clock_panel(runtime: DemoRuntime) -> None:
         with Qt.CQHBoxLayout(objectName="clock:count_row"):
             Qt.CQPushButton("-", objectName="clock:decrement", on_clicked=runtime.decrement_count)
             Qt.CQLineEdit(
-                text=MISSING if runtime.count_editing else str(count),
+                text=runtime.count_input.value_for_model(str(count)),
                 objectName="clock:count", accessibleName="Count",
             )
             Qt.CQPushButton("+", objectName="clock:increment", on_clicked=runtime.increment_count)

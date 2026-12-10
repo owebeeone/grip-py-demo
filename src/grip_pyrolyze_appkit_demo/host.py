@@ -1,14 +1,4 @@
-"""Mount the AppKit demo UI in a native window and feed it GRIP updates.
-
-``mount_root`` from ``pyrolyze_appkit.native_host`` owns the window, the engine
-and the render context. Its flush poster requires the main thread, but GRIP
-stream providers (the coin feeds) publish from grip-core's async thread. The
-host therefore installs its own poster: on the main thread it hands the flush
-straight to ``AppKitRoot.post_flush``; from any other thread it first hops to
-the main thread through ``ui_post`` (``AppHelper.callAfter`` by default). This
-is the same arrangement the Qt demo makes with a queued signal and the Tk demo
-with a drained queue.
-"""
+"""Mount the Grip demo in an AppKit window."""
 
 from __future__ import annotations
 
@@ -59,10 +49,8 @@ class GripPyrolyzeAppKitDemoWindowDelegate(NSObject):
 class AppKitDemoHost:
     """One demo window: the shared runtime, the mounted UI, ticking and teardown.
 
-    ``post`` is the AppKit boundary's poster (``AppHelper.callAfter`` when
-    omitted); tests pass a synchronous poster. ``ui_post`` carries worker-thread
-    notifications to the main thread. ``on_quit`` runs once when the user closes
-    the window or chooses Quit; ``main`` uses it to stop the event loop.
+    The native host dispatches Grip updates to the main thread.
+    ``on_quit`` runs once when the user closes the window or chooses Quit.
     """
 
     def __init__(
@@ -72,14 +60,11 @@ class AppKitDemoHost:
         initial_tab: TabName = "overview",
         initial_time: datetime | None = None,
         post: Post | None = None,
-        ui_post: Post | None = None,
         on_quit: Callable[[], None] | None = None,
         content_rect=CONTENT_RECT,
     ) -> None:
         if get_ident() != main_thread().ident:
             raise RuntimeError("the AppKit demo must be created on the main thread")
-        self._main_ident = get_ident()
-        self._ui_post = ui_post or AppHelper.callAfter
         self._on_quit = on_quit
         self.errors: list[BaseException] = []
         self.closed = False
@@ -103,7 +88,6 @@ class AppKitDemoHost:
         except BaseException:
             self.runtime.close()
             raise
-        self.root.context.set_flush_poster(self._post_flush)
         window = self.root.host.window
         window.setContentMinSize_(MINIMUM_SIZE)
         self._delegate = GripPyrolyzeAppKitDemoWindowDelegate.alloc().init()
@@ -123,33 +107,6 @@ class AppKitDemoHost:
     def _report(self, error: BaseException) -> None:
         self.errors.append(error)
         print(f"AppKit demo error: {error!r}", file=sys.stderr)
-
-    def _post_flush(self, flush: Callable[[], None]) -> None:
-        if get_ident() == self._main_ident:
-            self._deliver(flush)
-            return
-        owner = weakref.ref(self)
-
-        def deliver() -> None:
-            host = owner()
-            if host is not None:
-                host._deliver(flush)
-
-        self._ui_post(deliver)
-
-    def _deliver(self, flush: Callable[[], None]) -> None:
-        if self.closed:
-            return
-
-        def run() -> None:
-            flush()
-            # As in the Qt and Tk hosts: detach coin providers only after the
-            # render that removed their viewers. In Transactional Mode this runs
-            # before AppKitRoot publishes the committed tree to native views;
-            # the viewers are already gone from the committed render tree.
-            self.runtime.release_unmounted_scopes()
-
-        self.root.post_flush(run)
 
     def show(self) -> None:
         self.window.center()

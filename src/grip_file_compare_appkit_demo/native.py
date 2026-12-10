@@ -24,6 +24,7 @@ import AppKit
 from Foundation import NSNotificationCenter, NSObject
 
 from grip_file_compare_demo.model import FileCompareRuntime, Hunk, Side
+from grip_pyrolyze import BufferedTextInput
 
 GUTTER_WIDTH = 46.0
 RULER_WIDTH = 40.0
@@ -183,21 +184,11 @@ class _Pane:
         center = NSNotificationCenter.defaultCenter()
         owner = weakref.ref(surface)
 
-        # Typing echo: the model text the view last rendered, the value it
-        # last rendered, and each text the editor held since then. The
-        # catalog delivers ``on_edit`` on a later turn of the run loop, so
-        # these are recorded synchronously from the notification instead;
-        # see ``CompareSurface.editor_value``.
-        self.confirmed = str(self.text_view.string())
-        self.rendered = self.confirmed
-        self.emitted: list[str] = []
+        self.text_input = BufferedTextInput(str(self.text_view.string()))
 
         def record() -> None:
-            text = str(self.text_view.string())
-            self.emitted.append(text)
-            current = owner()
-            if text != self.rendered and current is not None:
-                current.text_changed(side)
+            # Capture edits before the deferred AppKit on_edit handler runs.
+            self.text_input.record_edit(str(self.text_view.string()))
 
         self.text_observer = _observer(record)
         center.addObserver_selector_name_object_(
@@ -258,7 +249,6 @@ class _Pane:
         self.undo_observer.callback = None
         self.view_observer.callback = None
         self.text_observer.callback = None
-        self.emitted.clear()
         self.ruler.bands = None
         self.scroll.setRulersVisible_(False)
         self.scroll.setHasVerticalRuler_(False)
@@ -284,7 +274,6 @@ class CompareSurface:
         self._on_select = on_select
         self._on_undo_available = on_undo_available
         self.panes: dict[Side, _Pane] = {}
-        self._text_listeners: dict[Side, Callable[[], None]] = {}
         self.hunks: tuple[Hunk, ...] = ()
         self.active: int | None = None
         self.gutter = None
@@ -311,59 +300,12 @@ class CompareSurface:
             pane.detach()
             self.redraw_gutter()
 
-    def editor_value(self, side: Side, generation: int, model_text: str, _typed: int = 0) -> str:
-        """The ``value`` to render for an editor whose model document holds ``model_text``.
-
-        The comparison a render reads can lag the native editor: edits reach
-        the model one run-loop turn after the keystroke, and the comparison
-        reaches the view after that. The catalog writes ``value`` back
-        whenever it differs from the native text, so a lagging render would
-        rewrite the editor between keystrokes and drop or repeat characters.
-
-        So the native text wins while the model text is unchanged since the
-        last render, or is a text the editor itself held (a lagging echo of
-        typing or undo). Any other model text came from outside the editor,
-        such as Copy or a reload, and replaces the native text.
-
-        ``_typed`` is unused here: the view passes its typing count so that
-        Pyrolyze evaluates this call again after each keystroke.
-        """
+    def editor_value(self, side: Side, generation: int, model_text: str) -> str:
+        """Render the buffered text for the matching mounted document."""
         pane = self.panes.get(side)
         if pane is None or pane.generation != generation:
             return model_text
-        native = str(pane.text_view.string())
-        if model_text == pane.confirmed:
-            if native == model_text:
-                pane.emitted.clear()
-            value = native
-        elif model_text in pane.emitted:
-            del pane.emitted[: pane.emitted.index(model_text) + 1]
-            pane.confirmed = model_text
-            value = native
-        else:
-            pane.emitted.clear()
-            pane.confirmed = model_text
-            value = model_text
-        pane.rendered = value
-        return value
-
-    def set_text_listener(self, side: Side, listener: Callable[[], None] | None) -> None:
-        """Call ``listener`` whenever the user changes the text of ``side``.
-
-        The engine writes an editor's last rendered ``value`` back whenever an
-        update reaches it, even one that did not render the editor again
-        (a toolbar's dirty flag, say). The view uses this to render the
-        editor again at once, so its rendered value keeps up with typing.
-        """
-        if listener is None:
-            self._text_listeners.pop(side, None)
-        else:
-            self._text_listeners[side] = listener
-
-    def text_changed(self, side: Side) -> None:
-        listener = self._text_listeners.get(side)
-        if listener is not None:
-            listener()
+        return pane.text_input.value_for_model(model_text, str(pane.text_view.string()))
 
     def publish_undo(self, pane: _Pane) -> None:
         if self.panes.get(pane.side) is pane:
@@ -519,7 +461,6 @@ class CompareSurface:
         return False
 
     def close(self) -> None:
-        self._text_listeners.clear()
         self.detach_gutter(self.gutter)
         for side in tuple(self.panes):
             self.panes.pop(side).detach()

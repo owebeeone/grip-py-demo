@@ -343,6 +343,7 @@ def coin_panel() -> None:
 def example_page(runtime: DemoRuntime) -> None:
     current_tab_value = use_grip(runtime.grips.CURRENT_TAB, runtime.main_context)
     current_tab = current_tab_value or "overview"
+    use_effect(runtime.release_unmounted_scopes, deps=(current_tab,))
     with AK.column(spacing=12, on_mount=fill_column):
         if current_tab == "overview":
             overview_panel(runtime)

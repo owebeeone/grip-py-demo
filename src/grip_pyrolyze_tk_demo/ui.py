@@ -8,7 +8,7 @@ from datetime import datetime
 from functools import partial
 
 from grip_pyrolyze import push_grip_context, use_grip
-from pyrolyze.api import MISSING, keyed, mount, pyrolyze
+from pyrolyze.api import keyed, mount, pyrolyze
 from pyrolyze_tk.generated_library import TkinterUiLibrary as Tk
 
 from grip_pyrolyze_demo.coin_scopes import (
@@ -133,7 +133,7 @@ def description_editor(runtime: DemoRuntime) -> None:
         with mount(Tk.mounts.pack(fill="x", pady=2)):
             Tk.CTtkLabel(text="Description")
             Tk.CTtkEntry(
-                text=MISSING if runtime.description_editing else description or "",
+                text=runtime.description_input.value_for_model(description or ""),
                 on_mount=partial(
                     bind_editor, "clock:description", runtime.edit_description, runtime.finish_description_edit,
                 ),
@@ -169,7 +169,7 @@ def clock_panel(runtime: DemoRuntime) -> None:
                         on_mount=partial(identify_widget, "clock:decrement"),
                     )
                     Tk.CTtkEntry(
-                        width=13, text=MISSING if runtime.count_editing else str(count),
+                        width=13, text=runtime.count_input.value_for_model(str(count)),
                         on_mount=partial(bind_editor, "clock:count", runtime.edit_count, runtime.finish_count_edit),
                     )
                     Tk.CTtkButton(

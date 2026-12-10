@@ -14,13 +14,17 @@ from functools import partial
 
 import AppKit
 
+from grip_pyrolyze import use_grip
+
 from pyrolyze.api import keyed, mount, pyrolyze, use_effect, use_state
 from pyrolyze_appkit.generated_library import AppKitUiLibrary as AK
 
 from .app import CompareApp
-from grip_file_compare_demo.model import COMPARISON, PANE_ACTIONS, PANE_CONTROLS, Comparison, Hunk, Side
+from grip_file_compare_demo.documents import Document
+from grip_file_compare_demo.model import (
+    COMPARISON, PANE_ACTIONS, UNDO_AVAILABLE, Comparison, Hunk, Side, UndoAvailability,
+)
 from .native import GUTTER_WIDTH, highlight_bands, line_range
-from .store import main_thread_grip
 
 # Lines shown above a change that navigation scrolls to.
 CONTEXT_LINES = 3
@@ -107,30 +111,29 @@ def _leading(view) -> None:
 
 
 @pyrolyze
-def file_controls(app: CompareApp, side: Side) -> None:
+def file_controls(app: CompareApp, side: Side, document: Document, can_undo: bool) -> None:
     context = app.pane_context(side)
-    pane = main_thread_grip(PANE_CONTROLS, context)
-    actions = main_thread_grip(PANE_ACTIONS, context)
-    if pane is None or actions is None:
+    actions = use_grip(PANE_ACTIONS, context)
+    if actions is None:
         return
 
     with AK.row(spacing=6):
         with mount(AK.mounts.views(stretch=1, hugging=200.0, compression=250.0)):
-            AK.paragraph(value=pane_title(side, pane.path, pane.dirty), style="headline")
+            AK.paragraph(value=pane_title(side, document.path, document.dirty), style="headline")
         AK.button(title="Open…", on_click=actions.open_file)
-        AK.button(title="Save", enabled=pane.can_save, on_click=actions.save)
+        AK.button(title="Save", enabled=document.dirty or document.path is None, on_click=actions.save)
         AK.button(title="Save As…", on_click=actions.save_as)
-        AK.button(title="Undo", enabled=pane.can_undo, on_click=actions.undo)
+        AK.button(title="Undo", enabled=can_undo, on_click=actions.undo)
 
 
 @pyrolyze
-def file_toolbar(app: CompareApp) -> None:
+def file_toolbar(app: CompareApp, comparison: Comparison, undo: UndoAvailability) -> None:
     with AK.row(spacing=0):
         with mount(AK.mounts.views(stretch=1)):
-            file_controls(app, "left")
+            file_controls(app, "left", comparison.left, undo.left == comparison.left.generation)
         AK.view(min_width=GUTTER_WIDTH, max_width=GUTTER_WIDTH, max_height=1.0)
         with mount(AK.mounts.views(stretch=1)):
-            file_controls(app, "right")
+            file_controls(app, "right", comparison.right, undo.right == comparison.right.generation)
 
 
 @pyrolyze
@@ -153,14 +156,6 @@ def editor(app: CompareApp, comparison: Comparison, side: Side, top_line, on_scr
     runtime = app.runtime
     surface = app.surface
     document = comparison.left if side == "left" else comparison.right
-    # Typing renders this editor again at once; see ``CompareSurface.editor_value``.
-    typed, set_typed = use_state(0)
-
-    def listen():
-        surface.set_text_listener(side, lambda: set_typed(lambda count: count + 1))
-        return lambda: surface.set_text_listener(side, None)
-
-    use_effect(listen, deps=(surface, side))
 
     def select_line(line: int) -> None:
         index = change_at_line(comparison.hunks, side, line)
@@ -170,7 +165,7 @@ def editor(app: CompareApp, comparison: Comparison, side: Side, top_line, on_scr
     # A newly opened file gets a new native editor, so its undo history starts empty.
     for current in keyed((document,), key=lambda item: item.generation):
         AK.code_view(
-            value=surface.editor_value(side, current.generation, current.text, typed),
+            value=surface.editor_value(side, current.generation, current.text),
             highlights=highlight_bands(comparison.hunks, side, comparison.active),
             top_line=top_line,
             min_width=160.0,
@@ -212,9 +207,10 @@ def compare_editors(app: CompareApp, comparison: Comparison) -> None:
 
 @pyrolyze
 def file_compare(app: CompareApp) -> None:
-    comparison = main_thread_grip(COMPARISON, app.runtime.context)
+    comparison = use_grip(COMPARISON, app.runtime.context)
+    undo = use_grip(UNDO_AVAILABLE, app.runtime.context)
     with AK.column(spacing=8, on_mount=_leading):
-        file_toolbar(app)
+        file_toolbar(app, comparison, undo)
         comparison_controls(app, comparison)
         with mount(AK.mounts.views(stretch=1)):
             compare_editors(app, comparison)

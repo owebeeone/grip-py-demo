@@ -39,23 +39,12 @@ with unsaved edits asks first.
   pane's `top_line`. Edits arrive through `on_edit`, and `on_select_line`
   selects the change under the caret. A newly opened file is keyed by its
   document generation, so it gets a fresh editor and an empty undo history.
-- The editor's `value` comes from `CompareSurface.editor_value`, not straight
-  from the comparison. `code_view` is a controlled control: the engine writes
-  the last rendered `value` back whenever an update reaches the editor and
-  the native text differs. The comparison lags typing by at least one run-loop
-  turn (`on_edit` is deferred, then the comparison arrives from GRIP's loop),
-  so rendering its text directly rewrote the editor between keystrokes and
-  dropped or repeated characters. The surface records every text the editor
-  holds from `NSTextDidChangeNotification` as it happens. A model text that
-  is unchanged, or is one of those recorded texts, is a lagging echo and the
-  native text is rendered instead; any other model text (Copy, a reload)
-  replaces it. Each keystroke also bumps a state the `value` expression reads,
-  so the editor is rendered again before any other update can write back an
-  older value.
-- [`store.py`](store.py) reads GRIP values like `use_grip`, but forwards
-  notifications that arrive off the main thread to the main run loop. The
-  comparison is computed by an async tap that publishes from GRIP's engine
-  loop, and the AppKit host accepts runtime entry only on the main thread.
+- Each pane records native edits synchronously through
+  `NSTextDidChangeNotification`. Grip Pyrolyze's `BufferedTextInput` keeps the
+  native draft when the model echoes an older edit and applies external
+  replacements such as Copy or a reload.
+- The comparison is computed by an async Grip tap. The AppKit host queues
+  its notifications on the main thread through the ordinary `use_grip` binding.
 - [`native.py`](native.py) adds what the catalog does not provide. It is
   attached through `on_mount`:
   - a separate undo history for each editor, inserted into the responder chain;

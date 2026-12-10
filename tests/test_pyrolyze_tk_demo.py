@@ -115,6 +115,26 @@ def test_native_tabs_and_scoped_demo_values(
             "Decrement did not hide the clock at an odd count",
         )
 
+        entry = find("clock:description")
+        assert isinstance(entry, ttk.Entry)
+        entry.focus_force()
+        window.update()
+        original = entry.get()
+        middle = len(original) // 2
+        entry.icursor(middle)
+        entry.event_generate("<KeyPress>", keysym="x")
+        runtime.tick()
+        wait_for(lambda: runtime.get_description() == (original[:middle] + "X" + original[middle:]),
+                 "The first keystroke did not reach Grip before key release")
+        for character in "yz":
+            entry.event_generate("<KeyPress>", keysym=character)
+        draft = original[:middle] + "xyz" + original[middle:]
+        wait_for(lambda: label("description:stored") == f"Stored value: {draft.upper()}",
+                 "The latest draft did not reach Grip")
+        assert entry.get() == draft and entry.index("insert") == middle + 3
+        entry.event_generate("<Return>")
+        assert entry.get() == draft.upper()
+
         click("tabs:calc")
         for key in ("2", "+", "3", "="):
             click(f"calc:button:{key}")

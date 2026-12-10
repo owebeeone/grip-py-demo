@@ -20,7 +20,7 @@ from grip_core import (
 from grip_py_demo.shared.constants import LOCATION_OPTIONS
 from grip_py_demo.shared.openmeteo_taps import LocationToGeoTap, OpenMeteoWeatherTap
 from grip_py_demo.shared.taps import CalculatorTap, ClockTap, FormulaWeatherTap
-from grip_pyrolyze import GRIP_DEFAULT_REGISTRY, use_grip_child_context
+from grip_pyrolyze import BufferedTextInput, GRIP_DEFAULT_REGISTRY, use_grip_child_context
 
 from .coin_scopes import CoinScopes
 from .description import configure_description
@@ -61,8 +61,8 @@ class DemoRuntime:
         self.page_size_tap = create_atom_value_tap(self.grips.PAGE_SIZE, initial=50)
         self.description_context = use_grip_child_context("description", ctx=self.main_context)
         self.description_tap = configure_description(self.description_context)
-        self.count_editing = False
-        self.description_editing = False
+        self.count_input = BufferedTextInput("", hold_draft=True)
+        self.description_input = BufferedTextInput("", hold_draft=True)
         self.coins: CoinScopes | None = None
         self._coin_visit = 0
         self._closed = False
@@ -147,8 +147,16 @@ class DemoRuntime:
     def get_count(self) -> int:
         return int(self._read(self.grips.COUNT) or 0)
 
+    @property
+    def count_editing(self) -> bool:
+        return self.count_input.is_editing
+
+    @property
+    def description_editing(self) -> bool:
+        return self.description_input.is_editing
+
     def edit_count(self, draft: str) -> None:
-        self.count_editing = True
+        self.count_input.record_edit(draft)
         if not re.fullmatch(r"-?[0-9]+", draft):
             return
         digits = draft.lstrip("-").lstrip("0") or "0"
@@ -159,16 +167,14 @@ class DemoRuntime:
             self.count_tap.set(value)
 
     def finish_count_edit(self) -> str:
-        self.count_editing = False
-        return str(self.get_count())
+        return self.count_input.finish_edit(str(self.get_count()))
 
     def edit_description(self, draft: str) -> None:
-        self.description_editing = True
+        self.description_input.record_edit(draft)
         self.description_tap.set(draft.upper())
 
     def finish_description_edit(self) -> str:
-        self.description_editing = False
-        return self.get_description()
+        return self.description_input.finish_edit(self.get_description())
 
     def increment_count(self) -> None:
         self.count_tap.update(lambda count: int(count or 0) + 1)
@@ -194,8 +200,10 @@ class DemoRuntime:
             self._coin_visit += 1
             self.coins = CoinScopes(self.main_context, self._coin_visit)
         if tab != "clock":
-            self.count_editing = False
-            self.description_editing = False
+            if self.count_editing:
+                self.finish_count_edit()
+            if self.description_editing:
+                self.finish_description_edit()
         self.tab_tap.set(tab)
 
     def release_unmounted_scopes(self) -> None:

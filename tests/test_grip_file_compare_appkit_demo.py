@@ -47,7 +47,7 @@ class Window:
         self.runtime = runtime
         self.app = CompareApp(runtime)
         self.errors: list[BaseException] = []
-        self.root = build_app_root(self.app, post=lambda callback: callback(), report_error=self.errors.append)
+        self.root = build_app_root(self.app, report_error=self.errors.append)
         self.root.show()
 
     @property
@@ -213,7 +213,7 @@ def test_open_failure_shows_a_warning(make_window, dialogs, tmp_path: Path) -> N
     binary.write_bytes(b"\x00\x01")
     answers["open"] = binary
     fire(window.pane_controls("right")["open"])
-    assert asked[-1][0] == "warning"
+    window.wait_for(lambda: bool(asked) and asked[-1][0] == "warning", "the warning dialog")
     assert "binary" in asked[-1][1][1]
     assert window.runtime.document("right").path is None
 

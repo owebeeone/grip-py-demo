@@ -1,10 +1,7 @@
 """Native tests of the AppKit edition of the GRIP + PyRolyze demo.
 
-Each test mounts the compiled UI in a real window with a synchronous AppKit
-boundary, drives the retained native controls (actions, text notifications,
-popup and segment selection), checks the widgets and the shared runtime, and
-closes the host. Worker-thread GRIP notifications (the coin streams) are queued
-by the host's ``ui_post`` and drained here on the main thread.
+Each test mounts the compiled UI with the default native host, drives the
+retained controls and runs the AppKit loop to deliver Grip notifications.
 """
 
 from __future__ import annotations
@@ -29,11 +26,9 @@ class Scene:
         import pyrolyze  # noqa: F401
         from grip_pyrolyze_appkit_demo.host import AppKitDemoHost
 
-        self.posted: list = []
         self.quits: list[bool] = []
         options.setdefault("mock", True)
         self.host = AppKitDemoHost(
-            post=lambda callback: callback(), ui_post=self.posted.append,
             on_quit=lambda: self.quits.append(True), **options,
         )
         self.runtime = self.host.runtime
@@ -42,15 +37,15 @@ class Scene:
         self.host.close()
 
     def drain(self) -> None:
-        while self.posted:
-            self.posted.pop(0)()
+        from Foundation import NSDate, NSRunLoop
+
+        NSRunLoop.currentRunLoop().runUntilDate_(NSDate.dateWithTimeIntervalSinceNow_(0.02))
 
     def wait_for(self, predicate, timeout: float = 10.0) -> None:
         deadline = time.monotonic() + timeout
         while not predicate():
             if time.monotonic() > deadline:
                 raise AssertionError("condition not reached")
-            time.sleep(0.05)
             self.drain()
 
     def nodes(self, node=None):
@@ -275,6 +270,7 @@ def test_closing_the_window_tears_down_and_quits() -> None:
     try:
         assert scene.runtime.get_tab() == "clock"
         scene.host.show()
+        scene.drain()
         scene.host.window.performClose_(None)
         deadline = time.monotonic() + 5
         while not scene.host.closed and time.monotonic() < deadline:
