@@ -153,6 +153,7 @@ def test_open_navigate_copy_undo_edit_and_save(make_window, dialogs, tmp_path: P
     left_path.write_text("Header 🚀\nleft start\nunchanged\nleft end", encoding="utf-8")
     right_path.write_bytes(BOM_UTF8 + "Header 🚀\nright start\nunchanged\nright end".replace("\n", "\r\n").encode())
     window = make_window(paths=(left_path, right_path))
+    assert tuple(window.root.windows[0].contentMinSize()) == (920, 500)
     controls = window.controls()
     left, right = window.pane_controls("left"), window.pane_controls("right")
 

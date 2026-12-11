@@ -38,7 +38,7 @@ def build_app_root(
     from .view import file_compare
 
     runtime = app.runtime
-    root = mount_root(
+    return mount_root(
         file_compare,
         app,
         post=post,
@@ -47,8 +47,6 @@ def build_app_root(
             store, runtime.grok, main_presentation_context=runtime.context,
         ),
     )
-    root.windows[0].setContentMinSize_((920, 500))
-    return root
 
 
 def _menu_item(title: str, action: str, key: str, target=None) -> AppKit.NSMenuItem:

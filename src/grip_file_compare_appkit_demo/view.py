@@ -233,7 +233,7 @@ def file_compare(app: CompareApp) -> None:
     with WindowRoot():
         if window_open:
             with Window(
-                APPLICATION_NAME, width=1100, height=680, center=True,
+                APPLICATION_NAME, width=1100, height=680, min_width=920, min_height=500, center=True,
                 on_close_requested=lambda: set_close_requested(True),
                 on_unmount=app.window_unmounted,
             ):

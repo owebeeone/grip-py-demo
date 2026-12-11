@@ -45,8 +45,8 @@ def file_compare(runtime: FileCompareRuntime) -> None:
         if window_open:
             with Window(
                 "File Compare", width=WINDOW_WIDTH, height=WINDOW_HEIGHT,
+                min_width=WINDOW_WIDTH, min_height=WINDOW_HEIGHT,
                 on_close_requested=lambda: set_close_requested(True),
-                on_mount=lambda widget: widget.setMinimumSize(WINDOW_WIDTH, WINDOW_HEIGHT),
             ):
                 with UI.CQWidget():
                     with UI.CQVBoxLayout(spacing=8):
