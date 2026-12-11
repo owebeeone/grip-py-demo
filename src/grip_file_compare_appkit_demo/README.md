@@ -33,6 +33,9 @@ with unsaved edits asks first.
   editors with `stretch=1` share the row's width around a fixed 46-point
   gutter (`min_width` and `max_width`). The toolbars use the same weights so
   each one stays over its pane.
+- The standard PyRolyze `Window` sends title-bar close and Quit requests to
+  the view. The view checks for unsaved edits and removes the window when
+  closing is approved.
 - The editors are bound declaratively. Change bands are `highlights`, with
   the selected change drawn stronger. Navigation and linked scrolling go
   through `top_line`: each pane's `on_scroll` sets state that feeds the other

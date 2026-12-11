@@ -16,10 +16,9 @@ from .model import FileCompareRuntime
 def build_app_root(runtime: FileCompareRuntime) -> QtRoot:
     from .view import file_compare, install_file_actions
     from .widgets import WIDGET_SPECS
-    from .window import WINDOW_SPECS
 
     app = QApplication.instance() or QApplication([])
-    specs = ChainMap(WINDOW_SPECS, WIDGET_SPECS, PySide6UiLibrary.WIDGET_SPECS)
+    specs = ChainMap(WIDGET_SPECS, PySide6UiLibrary.WIDGET_SPECS)
     host = NativePySide6Host(app=app, engine=PySide6WidgetEngine(specs))
     install_file_actions(runtime)
     return mount_root(

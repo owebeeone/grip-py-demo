@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import partial
 
 from grip_core import GripContext
@@ -9,14 +10,15 @@ from grip_core import GripContext
 from grip_file_compare_demo.model import FileCompareRuntime, PaneActions, Side
 from .native import CompareSurface, open_document, save_document
 
+APPLICATION_NAME = "File Compare"
+
 
 class CompareApp:
     """Bind a :class:`FileCompareRuntime` to the native surface of one window."""
 
     def __init__(self, runtime: FileCompareRuntime) -> None:
         self.runtime = runtime
-        # Set by the launcher: the window delegate, which the window holds weakly.
-        self.window_delegate = None
+        self.on_close: Callable[[], None] | None = None
         self.surface = CompareSurface(
             on_select=runtime.select_change, on_undo_available=runtime.set_undo_available,
         )
@@ -34,6 +36,10 @@ class CompareApp:
 
     def pane_context(self, side: Side) -> GripContext:
         return self._pane_contexts[side]
+
+    def window_unmounted(self, _window: object) -> None:
+        if self.on_close is not None:
+            self.on_close()
 
     def close(self) -> None:
         self.surface.close()

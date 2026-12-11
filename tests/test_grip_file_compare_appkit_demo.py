@@ -27,7 +27,7 @@ if sys.platform == "darwin":
 
     from grip_file_compare_appkit_demo import native
     from grip_file_compare_appkit_demo.app import CompareApp
-    from grip_file_compare_appkit_demo.main import build_app_root
+    from grip_file_compare_appkit_demo.main import build_app_root, install_menus
     from grip_file_compare_appkit_demo.view import linked_line
     from grip_file_compare_demo.model import FileCompareRuntime, Hunk
 
@@ -94,13 +94,14 @@ class Window:
             pump()
 
     def close(self) -> None:
-        window = self.root.host.window
+        window = next(iter(self.root.windows), None)
         try:
             self.root.close()
         finally:
             self.app.close()
         assert not self.root.host.engine.controllers and not self.root.host.engine.objects
-        assert not window.isVisible()
+        if window is not None:
+            assert not window.isVisible()
 
 
 @pytest.fixture
@@ -309,17 +310,37 @@ def test_typing_between_renders_keeps_every_keystroke(make_window, gap: float) -
 def test_close_asks_before_discarding_edits(make_window, dialogs) -> None:
     answers, asked = dialogs
     window = make_window()
-    delegate = window.app.window_delegate
-    assert delegate.windowShouldClose_(None)
-    assert asked == []
+    native_window = window.root.windows[0]
 
     window.runtime.edit("right", window.runtime.document("right").generation, "edited\n")
     answers["discard"] = False
-    assert not delegate.windowShouldClose_(None)
-    answers["discard"] = True
-    assert delegate.windowShouldClose_(None)
+    native_window.performClose_(None)
+    assert asked == []
+    window.wait_for(lambda: len(asked) == 1, "the discard prompt")
+    assert native_window.isVisible() and window.runtime.document("right").dirty
+
+    # The Quit menu takes the same close-request route as the title bar.
+    application = AppKit.NSApplication.sharedApplication()
+    previous_menu = application.mainMenu()
+    try:
+        quit_target = install_menus(native_window)
+        quit_item = application.mainMenu().itemAtIndex_(0).submenu().itemAtIndex_(0)
+        answers["discard"] = True
+        assert application.sendAction_to_from_(quit_item.action(), quit_target, quit_item)
+        window.wait_for(lambda: not native_window.isVisible(), "window close")
+    finally:
+        application.setMainMenu_(previous_menu)
     assert [kind for kind, _ in asked] == ["discard", "discard"]
     assert "right buffer" in asked[0][1][0]
+
+
+def test_close_clean_window_without_prompt(make_window, dialogs) -> None:
+    _answers, asked = dialogs
+    window = make_window()
+    native_window = window.root.windows[0]
+    native_window.performClose_(None)
+    window.wait_for(lambda: not native_window.isVisible(), "window close")
+    assert asked == []
 
 
 def test_linked_line_maps_across_changes() -> None:
@@ -352,8 +373,8 @@ def test_editing_flows_in_direct_mode() -> None:
     env = {**os.environ, "PYROLYZE_RUNTIME_MODE": "direct"}
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", __file__,
-         "-k", "open_navigate or linked_scrolling or gutter_click or typing_between"],
+         "-k", "open_navigate or linked_scrolling or gutter_click or typing_between or test_close_"],
         env=env, capture_output=True, text=True, timeout=300,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "6 passed" in result.stdout, result.stdout
+    assert "8 passed" in result.stdout, result.stdout

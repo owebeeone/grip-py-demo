@@ -31,13 +31,15 @@ def wait_for() -> Callable[[Callable[[], bool], str], None]:
 
 
 @pytest.mark.parametrize("dirty", [False, True], ids=["clean", "unsaved"])
-def test_window_closes_with_a_queued_render(dirty: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_window_closes_with_a_queued_render(
+    dirty: bool, monkeypatch: pytest.MonkeyPatch, wait_for: Callable[[Callable[[], bool], str], None],
+) -> None:
     runtime = CoordinationRuntime()
     try:
         root = build_app_root(runtime)
         try:
             root.host.show()
-            window = root.widget
+            (window,) = root.windows
             answers = iter((QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Discard))
             prompts = []
             queued = []
@@ -53,18 +55,17 @@ def test_window_closes_with_a_queued_render(dirty: bool, monkeypatch: pytest.Mon
                 edited_text = editor.toPlainText()
                 assert runtime.files.document("left").dirty
                 assert not window.close()
-                QTest.qWait(20)
+                wait_for(lambda: len(prompts) == 1, "unsaved changes prompt did not arrive")
                 assert window.isVisible() and editor.toPlainText() == edited_text
-                assert not root.closed
+                assert root.windows == (window,)
 
             root.post_flush(lambda: queued.append("ran"))
-            assert window.close()
-            assert not window.isVisible()
-            QTest.qWait(20)
+            assert not window.close()
+            wait_for(lambda: not root.windows and queued == ["ran"], "window did not close with a render pending")
+            QApplication.processEvents()
             assert window not in [widget for widget in QApplication.topLevelWidgets() if widget.isVisible()]
-            assert root.closed and root.widget is None
+            assert root.windows == ()
             assert prompts == (["Unsaved changes", "Unsaved changes"] if dirty else [])
-            assert not queued
         finally:
             root.close()
     finally:
@@ -77,7 +78,7 @@ def test_coordinate_native_editors_and_gutter(wait_for: Callable[[Callable[[], b
         root = build_app_root(runtime)
         try:
             root.host.show()
-            window = root.widget
+            (window,) = root.windows
             splitter = window.findChild(QSplitter, "coordination:splitter")
             left = window.findChild(QPlainTextEdit, "coordination:left:editor")
             right = window.findChild(QPlainTextEdit, "coordination:right:editor")
@@ -261,7 +262,7 @@ def test_file_controls_match_file_compare(
         root = build_app_root(runtime)
         try:
             root.host.show()
-            window = root.widget
+            (window,) = root.windows
             splitter = window.findChild(QSplitter, "coordination:splitter")
             left = window.findChild(QPlainTextEdit, "coordination:left:editor")
             right = window.findChild(QPlainTextEdit, "coordination:right:editor")

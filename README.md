@@ -106,6 +106,17 @@ The script uses a virtual environment in `.venv-pypi`. When creating it,
 the script accepts Python 3.12 through 3.15 by default. Set
 `GRIP_DEMO_PYTHON` to choose a version for a new environment.
 
+### Qt multi-window demo
+
+```bash
+uv run --locked python scripts/qt_multi_window_demo.py
+```
+
+Three independent windows open under one PyRolyze root. The main window can
+open another independent window or an owned window. Confirming a close
+request closes the main window and its owned windows. Independent windows
+stay open. [Window declarations](scripts/qt_multi_window_view.py)
+
 ### Tk edition
 
 Run with a Python installation that includes Tcl/Tk and an available desktop

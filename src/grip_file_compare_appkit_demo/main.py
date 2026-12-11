@@ -6,7 +6,6 @@ from argparse import ArgumentParser
 from collections.abc import Callable
 from pathlib import Path
 import sys
-import weakref
 
 import pyrolyze  # noqa: F401  Installs the compiler hook before the authored view is imported.
 import AppKit
@@ -17,23 +16,11 @@ from grip_file_compare_demo.model import FileCompareRuntime
 from grip_pyrolyze import install_grip_session
 from pyrolyze_appkit.native_host import AppKitRoot, mount_root
 
-from . import native
-from .app import CompareApp
-
-APPLICATION_NAME = "File Compare"
+from .app import APPLICATION_NAME, CompareApp
 
 
-class _WindowDelegate(NSObject):
-    """Asks before closing a window with unsaved edits, then ends the app."""
-
-    def windowShouldClose_(self, _sender):
-        app = self.app()
-        return app is None or native.confirm_discard(app.runtime, ("left", "right"))
-
-    def windowWillClose_(self, _notification):
-        on_close = getattr(self, "on_close", None)
-        if on_close is not None:
-            on_close()
+class _QuitTarget(NSObject):
+    """Send the application menu's Quit action through the window's close request."""
 
     def quit_(self, _sender):
         window = getattr(self, "window", None)
@@ -56,20 +43,11 @@ def build_app_root(
         app,
         post=post,
         report_error=report_error,
-        content_rect=((0, 0), (1100, 680)),
-        title=APPLICATION_NAME,
         configure_store=lambda store: install_grip_session(
             store, runtime.grok, main_presentation_context=runtime.context,
         ),
     )
-    window = root.host.window
-    window.setContentMinSize_((920, 500))
-    delegate = _WindowDelegate.alloc().init()
-    delegate.app = weakref.ref(app)
-    delegate.window = window
-    window.setDelegate_(delegate)
-    # The window keeps only a weak reference to its delegate.
-    app.window_delegate = delegate
+    root.windows[0].setContentMinSize_((920, 500))
     return root
 
 
@@ -80,11 +58,13 @@ def _menu_item(title: str, action: str, key: str, target=None) -> AppKit.NSMenuI
     return item
 
 
-def install_menus(delegate: _WindowDelegate) -> None:
+def install_menus(window: AppKit.NSWindow) -> _QuitTarget:
     """An application menu with Quit and an Edit menu, so the editors get the standard shortcuts."""
+    quit_target = _QuitTarget.alloc().init()
+    quit_target.window = window
     main = AppKit.NSMenu.alloc().initWithTitle_(APPLICATION_NAME)
     application = AppKit.NSMenu.alloc().initWithTitle_(APPLICATION_NAME)
-    application.addItem_(_menu_item(f"Quit {APPLICATION_NAME}", "quit:", "q", delegate))
+    application.addItem_(_menu_item(f"Quit {APPLICATION_NAME}", "quit:", "q", quit_target))
     edit = AppKit.NSMenu.alloc().initWithTitle_("Edit")
     for title, action, key in (
         ("Undo", "undo:", "z"), ("Redo", "redo:", "Z"), ("Cut", "cut:", "x"),
@@ -96,6 +76,7 @@ def install_menus(delegate: _WindowDelegate) -> None:
         item.setSubmenu_(submenu)
         main.addItem_(item)
     AppKit.NSApplication.sharedApplication().setMainMenu_(main)
+    return quit_target
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -123,18 +104,21 @@ def main(argv: list[str] | None = None) -> int:
         root = build_app_root(
             app, report_error=lambda error: print(f"File Compare update error: {error}", file=sys.stderr),
         )
+        quit_target = None
         try:
-            app.window_delegate.on_close = AppHelper.stopEventLoop
-            install_menus(app.window_delegate)
+            app.on_close = AppHelper.stopEventLoop
+            window = root.windows[0]
+            quit_target = install_menus(window)
             application.setActivationPolicy_(AppKit.NSApplicationActivationPolicyRegular)
-            root.host.window.center()
             root.show()
             application.activateIgnoringOtherApps_(True)
             if args.smoke_seconds is not None:
                 AppHelper.callLater(args.smoke_seconds, AppHelper.stopEventLoop)
             AppHelper.runEventLoop(installInterrupt=True)
         finally:
-            app.window_delegate.on_close = None
+            if quit_target is not None:
+                quit_target.window = None
+            app.on_close = None
             root.close()
             app.close()
     finally:

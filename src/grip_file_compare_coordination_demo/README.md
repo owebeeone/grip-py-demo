@@ -24,7 +24,9 @@ uv run --locked grip-file-compare-coordination-demo left.txt right.txt
 Use **Open…** to replace either pane, **Save** to write the current file, or
 **Save As…** to choose a destination. The default samples open as untitled
 buffers, so saving them asks for a path. Replacing a file or closing the window
-asks for confirmation when it would discard edits.
+asks for confirmation when it would discard edits. The shared PyRolyze
+window API sends close requests to the view, which removes the window when
+the user confirms. [Window declaration](view.py)
 
 Use the [shared walkthrough](../../README.md#file-comparison) to try editing,
 change selection, Undo, and linked scrolling in both demos.

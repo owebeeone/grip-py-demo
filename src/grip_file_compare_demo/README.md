@@ -38,7 +38,8 @@ uv run --locked grip-file-compare-demo left.txt right.txt
 
 Saving preserves a UTF-8 byte order mark and uses the file’s dominant line
 ending. Files with Unicode paragraph separators are rejected because the
-native editor treats those separators as ordinary line breaks.
+native editor treats those separators as ordinary line breaks. Closing the
+window with unsaved edits asks whether to discard them.
 
 ## How it works
 
@@ -50,16 +51,17 @@ where it reads its state and actions. A destination parameter selects the
 left or right document for the toolbar's function tap. Qt holds selection,
 scroll position, and undo history as the differences update.
 
-### Integrate the custom widgets
+The standard PyRolyze `Window` passes a close request to the view through
+`on_close_requested`. The view checks for unsaved edits and removes the
+window when closing is approved. [Window declaration](view.py)
 
-- [`ComparisonWindow`](window.py) subclasses `QMainWindow` so it can override
-  Qt’s `closeEvent`. It asks the view whether to discard unsaved edits and can
-  cancel the close. Its spec extends the generated window spec with the
-  `confirm_close` property while reusing the window’s child layout.
-- [`CompareEditors`](widgets.py) packages both editors and the connector gutter
-  into one `QWidget` so it can draw connectors using both viewports and link
-  their scrolling. Its `comparison` setter applies the diff, and native Qt
-  signals send edits, change selections, and undo availability back to the model.
+### Integrate the custom editor
+
+`CompareEditors` packages both editors and the connector gutter into one
+`QWidget` so it can draw connectors using both viewports and link their
+scrolling. Its `comparison` setter applies the diff, and native Qt signals
+send edits, change selections, and undo availability back to the model.
+[Editor implementation](widgets.py)
 
 Each widget spec maps a custom kind to its native class and describes which
 properties and events PyRolyze can bind. The launcher combines the custom

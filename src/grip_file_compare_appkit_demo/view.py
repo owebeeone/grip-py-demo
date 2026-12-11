@@ -17,14 +17,15 @@ import AppKit
 from grip_pyrolyze import use_grip
 
 from pyrolyze.api import keyed, mount, pyrolyze, use_effect, use_state
+from pyrolyze.windows import Window, WindowRoot
 from pyrolyze_appkit.generated_library import AppKitUiLibrary as AK
 
-from .app import CompareApp
+from .app import APPLICATION_NAME, CompareApp
 from grip_file_compare_demo.documents import Document
 from grip_file_compare_demo.model import (
     COMPARISON, PANE_ACTIONS, UNDO_AVAILABLE, Comparison, Hunk, Side, UndoAvailability,
 )
-from .native import GUTTER_WIDTH, highlight_bands, line_range
+from .native import GUTTER_WIDTH, confirm_discard, highlight_bands, line_range
 
 # Lines shown above a change that navigation scrolls to.
 CONTEXT_LINES = 3
@@ -206,7 +207,7 @@ def compare_editors(app: CompareApp, comparison: Comparison) -> None:
 
 
 @pyrolyze
-def file_compare(app: CompareApp) -> None:
+def comparison_content(app: CompareApp) -> None:
     comparison = use_grip(COMPARISON, app.runtime.context)
     undo = use_grip(UNDO_AVAILABLE, app.runtime.context)
     with AK.column(spacing=8, on_mount=_leading):
@@ -214,3 +215,26 @@ def file_compare(app: CompareApp) -> None:
         comparison_controls(app, comparison)
         with mount(AK.mounts.views(stretch=1)):
             compare_editors(app, comparison)
+
+
+@pyrolyze
+def file_compare(app: CompareApp) -> None:
+    window_open, set_window_open = use_state(True)
+    close_requested, set_close_requested = use_state(False)
+
+    def confirm_close() -> None:
+        if close_requested:
+            if confirm_discard(app.runtime, ("left", "right")):
+                set_window_open(False)
+            set_close_requested(False)
+
+    use_effect(confirm_close, deps=(close_requested,))
+
+    with WindowRoot():
+        if window_open:
+            with Window(
+                APPLICATION_NAME, width=1100, height=680, center=True,
+                on_close_requested=lambda: set_close_requested(True),
+                on_unmount=app.window_unmounted,
+            ):
+                comparison_content(app)

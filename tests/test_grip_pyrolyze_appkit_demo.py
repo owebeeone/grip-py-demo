@@ -139,7 +139,7 @@ def test_tab_bar_counter_and_clock(scene: Scene) -> None:
     assert scene.runtime.get_tab() == "overview"
     assert scene.has_text("Explore reactive data flow with GRIP")
     scene.click("Explore Clock & Counter")
-    assert scene.runtime.get_tab() == "clock"
+    scene.wait_for(lambda: scene.runtime.get_tab() == "clock")
     assert scene.has_text("Count is odd - no time")
     count_field = scene.views("text")[0]
     assert count_field.stringValue() == "1"

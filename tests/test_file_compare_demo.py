@@ -38,7 +38,7 @@ def test_compare_open_navigate_copy_undo_and_save(tmp_path: Path, monkeypatch: p
         root = build_app_root(runtime)
         try:
             root.host.show()
-            window = root.widget
+            window = root.windows[0]
             status = window.findChild(QLabel, "compare:status")
             left = window.findChild(QPlainTextEdit, "compare:left:editor")
             right = window.findChild(QPlainTextEdit, "compare:right:editor")
@@ -164,6 +164,40 @@ def test_save_preserves_an_external_edit(tmp_path: Path) -> None:
 
         assert path.read_text(encoding="utf-8") == "On disk\n"
         assert runtime.document("left").dirty
+    finally:
+        runtime.close()
+
+
+def test_close_request_keeps_dirty_window_open_until_discard(monkeypatch: pytest.MonkeyPatch) -> None:
+    answer = QMessageBox.StandardButton.Cancel
+    prompts: list[str] = []
+
+    def choose(_parent: QWidget, _title: str, message: str, *_args: object) -> QMessageBox.StandardButton:
+        prompts.append(message)
+        return answer
+
+    monkeypatch.setattr(QMessageBox, "warning", choose)
+    runtime = FileCompareRuntime()
+    try:
+        root = build_app_root(runtime)
+        try:
+            root.host.show()
+            window = root.windows[0]
+            runtime.edit("right", runtime.document("right").generation, "Edited\n")
+
+            assert not window.close()
+            assert prompts == []
+            QTest.qWait(50)
+            assert len(prompts) == 1 and "right buffer" in prompts[0]
+            assert window.isVisible() and runtime.document("right").dirty
+
+            answer = QMessageBox.StandardButton.Discard
+            assert not window.close()
+            QTest.qWait(50)
+            assert len(prompts) == 2
+            assert not root.windows
+        finally:
+            root.close()
     finally:
         runtime.close()
 
