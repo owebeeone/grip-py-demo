@@ -22,21 +22,26 @@ from grip_pyrolyze_demo.coin_scopes import (
 )
 from grip_pyrolyze_demo.demo_runtime import DemoRuntime
 from grip_pyrolyze_demo.grips import CoinGrips
-from grip_pyrolyze_demo.guides import GUIDES
+from grip_pyrolyze_demo.guides import GUIDES, TABS
+from grip_pyrolyze_demo.panel_host import PANELS_AVAILABLE
+from grip_pyrolyze_demo.panels import composite_panels
 from pyrolyze.api import MISSING, keyed, mount, pyrolyze, use_effect, use_state
+from pyrolyze.windows import Window, child_windows
 from pyrolyze_appkit.generated_library import AppKitUiLibrary as AK
 
 from .editors import finish_editing_handlers
 from .inspection import InspectorServices, graph_summary, graph_text, page_source
-from .stacking import box_column, fill_column, fill_height_row, fill_row, loose, shrinkable, top_row, window_column
+from .stacking import box_column, fill_column, fill_row, loose, shrinkable, top_row, window_column
+
+if PANELS_AVAILABLE:
+    from .panel_widgets import PANEL_WIDGETS
 
 
-TABS = ("overview", *(guide[0] for guide in GUIDES))
 TAB_TITLES = ("Overview", *(guide[1] for guide in GUIDES))
 GUIDE_PAIRS = tuple(GUIDES[index:index + 2] for index in range(0, len(GUIDES), 2))
 WEATHER_PROVIDERS = ("meteo", "mock")
 WEATHER_PROVIDER_TITLES = ("Meteo", "Mock")
-INSPECTOR_WIDTH = 420.0
+WINDOW_TITLE = "Grip PyRolyze Demo (AppKit)"
 
 
 def _fmt(value: object) -> str:
@@ -353,6 +358,8 @@ def example_page(runtime: DemoRuntime) -> None:
                 clock_panel(runtime)
             elif current_tab == "calc":
                 calculator_panel(runtime)
+            elif current_tab == "panels":
+                composite_panels(runtime, PANEL_WIDGETS)
             elif current_tab == "weather":
                 weather_panel(runtime)
             elif current_tab == "coins" and runtime.coins is not None:
@@ -384,15 +391,6 @@ def source_inspector(runtime: DemoRuntime) -> None:
 
 
 @pyrolyze
-def inspector_panel(services: InspectorServices, mode: str) -> None:
-    with AK.box(title="Live GRIP graph" if mode == "graph" else "Example source", on_mount=loose):
-        if mode == "graph":
-            graph_inspector(services)
-        else:
-            source_inspector(services.runtime)
-
-
-@pyrolyze
 def inspector_toolbar(services: InspectorServices, mode: str | None, set_mode) -> None:
     with AK.row(spacing=8, on_mount=fill_row):
         AK.button(
@@ -409,19 +407,27 @@ def inspector_toolbar(services: InspectorServices, mode: str | None, set_mode) -
 
 
 @pyrolyze
-def grip_pyrolyze_appkit_demo_app(runtime: DemoRuntime, services: InspectorServices) -> None:
+def grip_pyrolyze_appkit_demo_app(runtime: DemoRuntime, services: InspectorServices, size, minimum) -> None:
     mode, set_mode = use_state(None)
-    with AK.column(spacing=12, on_mount=window_column):
-        app_header(runtime)
-        tab_bar(runtime)
-        with mount(AK.mounts.views(stretch=1)):
-            with AK.row(spacing=12, on_mount=fill_height_row):
-                with mount(AK.mounts.views(stretch=1, hugging=1)):
-                    example_page(runtime)
-                if mode is not None:
-                    with mount(AK.mounts.views(hugging=750.0)):
-                        with AK.column(on_mount=fill_column, min_width=INSPECTOR_WIDTH,
-                                       max_width=INSPECTOR_WIDTH):
-                            with mount(AK.mounts.views(stretch=1)):
-                                inspector_panel(services, mode)
-        inspector_toolbar(services, mode, set_mode)
+    with Window(
+        WINDOW_TITLE, width=size[0], height=size[1], min_width=minimum[0], min_height=minimum[1],
+    ):
+        with AK.column(spacing=12, on_mount=window_column):
+            app_header(runtime)
+            tab_bar(runtime)
+            with mount(AK.mounts.views(stretch=1)):
+                example_page(runtime)
+            inspector_toolbar(services, mode, set_mode)
+        with mount(child_windows):
+            if mode is not None:
+                with Window(
+                    "Live GRIP graph" if mode == "graph" else "Example source",
+                    width=900, height=520, min_width=560, min_height=300, center=True,
+                    on_close_requested=lambda: set_mode(None),
+                ):
+                    with AK.column(on_mount=window_column):
+                        with mount(AK.mounts.views(stretch=1)):
+                            if mode == "graph":
+                                graph_inspector(services)
+                            else:
+                                source_inspector(runtime)

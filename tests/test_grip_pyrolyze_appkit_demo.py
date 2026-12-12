@@ -245,7 +245,16 @@ def test_coin_streams_publish_from_worker_threads(scene: Scene) -> None:
 def test_inspector_graph_code_and_dump(scene: Scene, tmp_path: Path) -> None:
     target = tmp_path / "graph.json"
     scene.host.services.choose_save_path = lambda: str(target)
+    scene.host.show()
+    scene.drain()
+    main = scene.host.window
+    size = main.contentView().frame().size
+    page = scene.host.view
     scene.click("Show Graph")
+    inspector, = main.childWindows()
+    assert inspector.isVisible()
+    assert scene.views("code_view")[0].window() == inspector
+    assert scene.host.view == page and main.contentView().frame().size == size
     assert scene.button("Hide Graph")
     graph = scene.code_text()
     assert "Provider ClockTap" in graph and "Consumer Grip(CurrentTab)" in graph
@@ -256,8 +265,16 @@ def test_inspector_graph_code_and_dump(scene: Scene, tmp_path: Path) -> None:
     scene.select_tab("Calculator")
     assert "def calculator_panel" in scene.code_text()
     assert "class CalculatorTap" in scene.code_text()
-    scene.click("Hide Code")
+    assert scene.views("code_view")[0].window() == inspector
+    inspector.performClose_(None)
+    scene.wait_for(lambda: not main.childWindows())
+    assert scene.button("View Code") and scene.button("Show Graph")
     assert scene.views("code_view") == []
+    assert main.isVisible() and not scene.quits
+    scene.click("Show Graph")
+    assert scene.views("code_view")[0].window().isVisible()
+    scene.click("Hide Graph")
+    assert not main.childWindows()
     scene.click("Dump Graph")
     dump = json.loads(target.read_text())
     assert dump["nodes"]["contexts"]
@@ -271,11 +288,14 @@ def test_closing_the_window_tears_down_and_quits() -> None:
         assert scene.runtime.get_tab() == "clock"
         scene.host.show()
         scene.drain()
+        scene.click("Show Graph")
+        inspector, = scene.host.window.childWindows()
         scene.host.window.performClose_(None)
         deadline = time.monotonic() + 5
         while not scene.host.closed and time.monotonic() < deadline:
             NSRunLoop.currentRunLoop().runUntilDate_(NSDate.dateWithTimeIntervalSinceNow_(0.05))
         assert scene.host.closed
+        assert not inspector.isVisible()
         assert scene.quits == [True]
     finally:
         scene.close()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import ChainMap
 from collections.abc import Callable
 from datetime import datetime
 from threading import get_ident, main_thread
@@ -11,19 +12,25 @@ import weakref
 import pyrolyze  # noqa: F401  - installs the compiler hook before #@pyrolyze imports
 
 import AppKit
-from Foundation import NSObject
+from Foundation import NSNotificationCenter, NSObject
 from PyObjCTools import AppHelper
 
 from grip_pyrolyze import install_grip_session
+from grip_pyrolyze_demo.panel_host import enable_panel_mounts
 from grip_pyrolyze_demo.demo_runtime import DemoRuntime
 from grip_pyrolyze_demo.grips import TabName
+from pyrolyze.backends.model import TypeRef
+from pyrolyze.backends.mountable_engine import MountableEngine
+from pyrolyze.backends.windows import make_window_specs
+from pyrolyze.runtime import AppContextStore
+from pyrolyze_appkit.generated_library import AppKitUiLibrary
+from pyrolyze_appkit.managed_window import ManagedAppKitWindow
 from pyrolyze_appkit.native_host import AppKitRoot, mount_root
 
 from .inspection import InspectorServices
-from .ui import grip_pyrolyze_appkit_demo_app
+from .ui import WINDOW_TITLE, grip_pyrolyze_appkit_demo_app
 
 APPLICATION_NAME = "Grip PyRolyze AppKit Demo"
-WINDOW_TITLE = "Grip PyRolyze Demo (AppKit)"
 CONTENT_RECT = ((0.0, 0.0), (1120.0, 760.0))
 MINIMUM_SIZE = (900.0, 620.0)
 TICK_SECONDS = 1.0
@@ -75,30 +82,38 @@ class AppKitDemoHost:
                 self.runtime.set_weather_provider("mock")
             self.services = InspectorServices(self.runtime)
             runtime = self.runtime
+
+            def configure_store(store: AppContextStore) -> None:
+                install_grip_session(store, runtime.grok, main_presentation_context=runtime.main_context)
+                # AppKit exposes the widget catalog here, before the host is returned.
+                content_type = TypeRef("AppKit.NSView", AppKit.NSView)
+                windows = make_window_specs(ManagedAppKitWindow, content_type)
+                enable_panel_mounts(store, MountableEngine(ChainMap(windows, AppKitUiLibrary.WIDGET_SPECS)))
+
             self.root: AppKitRoot = mount_root(
-                grip_pyrolyze_appkit_demo_app, runtime, self.services,
+                grip_pyrolyze_appkit_demo_app, runtime, self.services, content_rect[1], MINIMUM_SIZE,
                 post=post,
                 content_rect=content_rect,
                 title=WINDOW_TITLE,
                 report_error=self._report,
-                configure_store=lambda store: install_grip_session(
-                    store, runtime.grok, main_presentation_context=runtime.main_context,
-                ),
+                configure_store=configure_store,
             )
         except BaseException:
             self.runtime.close()
             raise
-        window = self.root.host.window
-        window.setContentMinSize_(MINIMUM_SIZE)
+        self._window = self.root.host.window
         self._delegate = GripPyrolyzeAppKitDemoWindowDelegate.alloc().init()
         self._delegate.owner = weakref.ref(self)
-        window.setDelegate_(self._delegate)
+        # The managed window owns its delegate, including child-window teardown.
+        NSNotificationCenter.defaultCenter().addObserver_selector_name_object_(
+            self._delegate, "windowWillClose:", AppKit.NSWindowWillCloseNotification, self._window,
+        )
         if initial_tab != "overview":
             self.runtime.set_tab(initial_tab)
 
     @property
     def window(self) -> object:
-        return self.root.host.window
+        return self._window
 
     @property
     def view(self) -> object | None:
@@ -172,7 +187,7 @@ class AppKitDemoHost:
             return
         self.closed = True
         try:
-            self.window.setDelegate_(None)
+            NSNotificationCenter.defaultCenter().removeObserver_(self._delegate)
             self.root.close()
         finally:
             self.runtime.close()

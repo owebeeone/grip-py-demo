@@ -8,7 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 from grip_core.debug.snapshot import GraphFrame, GraphModel, GraphRow
 from grip_pyrolyze_demo.demo_runtime import DemoRuntime
 from grip_pyrolyze_demo.grips import TabName
-from grip_pyrolyze_demo.source_view import _PROVIDERS, _UI_FUNCTIONS, _source
+from grip_pyrolyze_demo.source_view import panel_source, _PROVIDERS, _UI_FUNCTIONS, _source
 
 
 _GRAPH_REFRESH_MS = 700
@@ -20,6 +20,8 @@ _TK_BINDINGS = {
 
 
 def _page_source(tab: TabName) -> str:
+    if tab == "panels":
+        return panel_source(__package__)
     package = "grip_pyrolyze_tk_demo"
     sources = [(package, "ui.py", _UI_FUNCTIONS[tab])]
     if tab in _TK_BINDINGS:

@@ -6,16 +6,25 @@ from __future__ import annotations
 from datetime import datetime
 from functools import partial
 
+from PySide6.QtCore import Qt as QtCore
 from PySide6.QtWidgets import QBoxLayout
 
 from grip_pyrolyze import push_grip_context, use_grip
-from pyrolyze.api import keyed, pyrolyze
+from pyrolyze.api import MISSING, keyed, mount, pyrolyze, use_memo, use_state
+from pyrolyze.windows import Window, child_windows
 from pyrolyze_qt6.generated_library import PySide6UiLibrary as Qt
 
 from .coin_scopes import COIN_PRODUCTS, COIN_SOURCE_LABELS, push_coin_scope, set_coin_product, set_coin_source
 from .demo_runtime import DemoRuntime
 from .grips import CoinGrips
 from .guides import GUIDES
+from .inspection import DemoInspector
+from .source_view import page_source
+from .panel_host import PANELS_AVAILABLE
+from .panels import composite_panels
+
+if PANELS_AVAILABLE:
+    from .panel_widgets import PANEL_WIDGETS
 
 
 def _fmt(value: object) -> str:
@@ -102,7 +111,6 @@ def description_editor(runtime: DemoRuntime) -> None:
         with Qt.CQVBoxLayout():
             Qt.CQLabel("Description")
             Qt.CQLineEdit(
-                text=runtime.description_input.value_for_model(description or ""),
                 objectName="clock:description",
                 accessibleName="Description",
             )
@@ -126,7 +134,6 @@ def clock_panel(runtime: DemoRuntime) -> None:
         with Qt.CQHBoxLayout(objectName="clock:count_row"):
             Qt.CQPushButton("-", objectName="clock:decrement", on_clicked=runtime.decrement_count)
             Qt.CQLineEdit(
-                text=runtime.count_input.value_for_model(str(count)),
                 objectName="clock:count", accessibleName="Count",
             )
             Qt.CQPushButton("+", objectName="clock:increment", on_clicked=runtime.increment_count)
@@ -263,28 +270,83 @@ def coin_panel() -> None:
 
 
 @pyrolyze
-def grip_pyrolyze_demo_app(runtime: DemoRuntime) -> None:
+def example_page(runtime: DemoRuntime) -> None:
     current_tab_value = use_grip(runtime.grips.CURRENT_TAB, runtime.main_context)
     current_tab = current_tab_value or "overview"
 
-    with Qt.CQMainWindow(
-        windowTitle="Grip PyRolyze Demo",
-        minimumWidth=980,
-        minimumHeight=680,
+    app_header(runtime)
+    tab_bar(runtime)
+    if current_tab == "overview":
+        overview_panel(runtime)
+    else:
+        example_guide(current_tab)
+        if current_tab == "clock":
+            clock_panel(runtime)
+        elif current_tab == "calc":
+            calculator_panel(runtime)
+        elif current_tab == "panels":
+            with Qt.CQWidget():
+                with Qt.CQVBoxLayout():
+                    composite_panels(runtime, PANEL_WIDGETS)
+        elif current_tab == "weather":
+            weather_panel(runtime)
+        elif current_tab == "coins" and runtime.coins is not None:
+            push_grip_context(runtime.coins.name, coin_panel)
+
+
+@pyrolyze
+def inspector_toolbar(inspector: DemoInspector, mode: str | None, set_mode) -> None:
+    with Qt.CQHBoxLayout(objectName="inspector:toolbar"):
+        Qt.CQPushButton(
+            "Hide Graph" if mode == "graph" else "Show Graph",
+            objectName="inspector:graph", focusPolicy=QtCore.FocusPolicy.TabFocus,
+            on_clicked=partial(set_mode, None if mode == "graph" else "graph"),
+        )
+        Qt.CQPushButton(
+            "Hide Code" if mode == "code" else "View Code",
+            objectName="inspector:code", focusPolicy=QtCore.FocusPolicy.TabFocus,
+            on_clicked=partial(set_mode, None if mode == "code" else "code"),
+        )
+        Qt.CQPushButton(
+            "Dump Graph", objectName="inspector:dump", focusPolicy=QtCore.FocusPolicy.TabFocus,
+            on_clicked=inspector.dump_graph,
+        )
+
+
+@pyrolyze
+def source_inspector(runtime: DemoRuntime) -> None:
+    tab = use_grip(runtime.grips.CURRENT_TAB, runtime.main_context)
+    Qt.CQPlainTextEdit(
+        MISSING, plainText=page_source(tab or "overview"), readOnly=True,
+        objectName="inspector:source", accessibleName="Current example source",
+    )
+
+
+@pyrolyze
+def inspector_window(inspector: DemoInspector, mode: str | None, set_mode) -> None:
+    if mode is not None:
+        with Window(
+            "Live GRIP graph" if mode == "graph" else "Example source",
+            width=900, height=520, min_width=560, min_height=300,
+            on_mount=inspector.prepare_inspector, on_close_requested=lambda: set_mode(None),
+        ):
+            if mode == "graph":
+                Qt.CQWidget(on_mount=inspector.attach_graph, on_unmount=inspector.detach_graph)
+            else:
+                source_inspector(inspector.runtime)
+
+
+@pyrolyze
+def grip_pyrolyze_demo_app(runtime: DemoRuntime) -> None:
+    mode, set_mode = use_state(None)
+    inspector = use_memo(lambda: DemoInspector(runtime), deps=(runtime,))
+    with Window(
+        "Grip PyRolyze Demo", width=980, height=680, min_width=980, min_height=680,
+        on_mount=inspector.attach_window,
     ):
         with Qt.CQWidget(objectName="demo:central_widget"):
             with Qt.CQBoxLayout(QBoxLayout.Direction.TopToBottom):
-                app_header(runtime)
-                tab_bar(runtime)
-                if current_tab == "overview":
-                    overview_panel(runtime)
-                else:
-                    example_guide(current_tab)
-                    if current_tab == "clock":
-                        clock_panel(runtime)
-                    elif current_tab == "calc":
-                        calculator_panel(runtime)
-                    elif current_tab == "weather":
-                        weather_panel(runtime)
-                    elif current_tab == "coins" and runtime.coins is not None:
-                        push_grip_context(runtime.coins.name, coin_panel)
+                example_page(runtime)
+                inspector_toolbar(inspector, mode, set_mode)
+        with mount(child_windows):
+            inspector_window(inspector, mode, set_mode)

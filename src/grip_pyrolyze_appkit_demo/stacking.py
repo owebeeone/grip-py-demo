@@ -12,7 +12,6 @@ from __future__ import annotations
 import AppKit
 
 _HORIZONTAL = AppKit.NSLayoutConstraintOrientationHorizontal
-_VERTICAL = AppKit.NSLayoutConstraintOrientationVertical
 _LOOSE = 1.0
 # Strong enough to stretch children that hug their content (250), weak enough
 # that the window can still be resized by dragging (510) and stays put (500).
@@ -61,10 +60,3 @@ def top_row(view: object) -> None:
     view.setDistribution_(AppKit.NSStackViewDistributionFill)
     view.setAlignment_(AppKit.NSLayoutAttributeTop)
     loose(view)
-
-
-def fill_height_row(view: object) -> None:
-    """A row whose children also span its full height, such as a page beside an inspector."""
-    top_row(view)
-    view.setHuggingPriority_forOrientation_(_HOLD_EDGES, _VERTICAL)
-    view.setContentHuggingPriority_forOrientation_(_LOOSE, _VERTICAL)

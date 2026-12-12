@@ -44,8 +44,19 @@ def _source(package: str, name: str, definitions: tuple[str, ...]) -> str:
 
 
 def page_source(tab: TabName) -> str:
+    if tab == "panels":
+        return panel_source(__package__)
     sources = (("grip_pyrolyze_demo", "ui.py", _UI_FUNCTIONS[tab]), *_PROVIDERS[tab])
     return "\n\n".join(
         f"# {package.replace('.', '/')}/{name}\n{_source(package, name, definitions)}"
         for package, name, definitions in sources
     )
+
+
+def panel_source(package: str) -> str:
+    parts = (
+        ("grip_pyrolyze_demo", "panels.py"),
+        ("grip_pyrolyze_demo", "panel_theme.py"),
+        (package, "panel_widgets.py"),
+    )
+    return "\n\n".join(f"# {module}/{name}\n{_source(module, name, ())}" for module, name in parts)

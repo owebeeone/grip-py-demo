@@ -9,11 +9,11 @@ Qt, Tk and macOS AppKit desktop demos of [GRIP for Python](https://github.com/ow
   written as [pyrolyze](https://github.com/owebeeone/pyrolyze) components
   with [`grip-pyrolyze`](https://github.com/owebeeone/grip-pyrolyze) hooks,
   rendered by the [`pyrolyze-qt6`](https://github.com/owebeeone/pyrolyze-qt6)
-  backend. It opens on an overview page and adds an inspector dock that
+  backend. It opens on an overview page and has a separate inspector window that
   shows the live GRIP graph, the source of the current page and its
   providers, and dumps the graph to JSON.
 - **`grip-pyrolyze-tk-demo`** (`src/grip_pyrolyze_tk_demo`): the Overview,
-  Clock, Calculator, Weather and Coins pages rendered with native Tk widgets.
+  Clock, Calculator, Weather, Coins and Composite Panels pages use native Tk widgets.
   It shares the Qt edition's GRIP runtime and data providers.
 - **`grip-financial-charts-demo`** (`src/grip_financial_charts_demo`): a
   standalone PyRolyze example that plots ticker history in a native Qt chart.
@@ -60,6 +60,8 @@ Qt, Tk and macOS AppKit desktop demos of [GRIP for Python](https://github.com/ow
   `ETH-USD`, `SOL-USD`, `DOGE-USD`) and price stream: `MockCoin` (local,
   deterministic) or the public Coinbase and Binance websocket tickers. Live
   feeds need network access and depend on the exchange being reachable.
+- **Composite Panels** in the Qt, Tk and AppKit PyRolyze demos shows how
+  one component can place controls in different rows and react to a live theme.
 
 ## Requirements
 
@@ -106,6 +108,37 @@ The script uses a virtual environment in `.venv-pypi`. When creating it,
 the script accepts Python 3.12 through 3.15 by default. Set
 `GRIP_DEMO_PYTHON` to choose a version for a new environment.
 
+### Inspect a running example
+
+In Qt and AppKit, choose **Show Graph** or **View Code** to open a separate
+inspector window. The two actions share one window. Switch examples to
+follow the current page in the source view. Closing the inspector keeps the
+example running at the same size. Closing the main window closes both.
+**Dump Graph** saves a JSON snapshot even if the inspector is closed.
+
+Both demos use PyRolyze’s reactive `Window` API. The main window renders
+an inspector under `mount(child_windows)` while a view is selected.
+The inspector’s close request clears that selection. See the
+[Qt UI](src/grip_pyrolyze_demo/ui.py) and
+[AppKit UI](src/grip_pyrolyze_appkit_demo/ui.py).
+
+### Composite Panels
+
+Open **Composite Panels** from the overview or the tab bar. Click **Count 0**
+a few times, then **Move counter**. The panel forwards its named `tools`
+mount from the header to the footer. The counter keeps its value and still
+responds. The theme label and the two actions use the default body mount.
+
+Choose **Switch theme** to change the header, body and footer between Ocean
+and Plum. The rest of the application keeps its usual appearance. AppKit
+and Tk on macOS keep native button colors for readability. In the inspector,
+look for `PanelTheme` in the live graph and open the page source to see the
+shared component and its toolkit-specific widgets.
+
+The page needs PyRolyze's authored mounts and Grip PyRolyze's appearance
+API. Use the matching sibling checkouts to try it. With older packages that
+lack those APIs, the demo omits the tab.
+
 ### Qt multi-window demo
 
 ```bash
@@ -137,7 +170,7 @@ Use **Dump Graph** to save a JSON snapshot.
 ### AppKit editions (macOS)
 
 ```bash
-uv run --extra appkit grip-pyrolyze-appkit-demo --mock
+uv run --locked --extra appkit grip-pyrolyze-appkit-demo --mock --tab panels
 uv run --extra appkit grip-file-compare-appkit-demo
 uv run --extra appkit grip-appkit-observatory-demo
 ```
@@ -207,6 +240,13 @@ Include `--extra financial-charts` or `--extra harmonic-oscillator` to
 exercise the plotting demos' UI tests. Include `--extra tk` to run the Tk
 demo tests when Tcl/Tk and a display are available.
 
+To check both runtime modes for Composite Panels on macOS, run the native
+tests in separate processes with the following command.
+
+```bash
+uv run --locked --extra tk --extra appkit --with pytest python -m pytest -q tests/test_composite_panels.py
+```
+
 On a machine without a display, set `QT_QPA_PLATFORM=offscreen` (the test
 suite defaults to it). The tests stub the Open-Meteo calls and refuse to open
 real HTTP clients, so they need no network access.
@@ -231,7 +271,7 @@ real HTTP clients, so they need no network access.
   - `description.py`: description slug and statistics taps
   - `ui.py`: pyrolyze components for every page
   - `editors.py`: keeps line-edit drafts while values update
-  - `inspection.py`, `source_view.py`: the inspector dock
+  - `inspection.py`, `source_view.py`: the inspector window
   - `guides.py`: overview page text
   - `main.py`: entry point and Qt host
 - `src/grip_pyrolyze_tk_demo/`: Tk views, host integration and inspector for the

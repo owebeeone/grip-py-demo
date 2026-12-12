@@ -10,6 +10,7 @@ import signal
 from tkinter import Event, TclError
 
 from grip_pyrolyze import install_grip_session
+from grip_pyrolyze_demo.panel_host import enable_panel_mounts
 from pyrolyze.runtime import (
     AppContextKey,
     AppContextStore,
@@ -48,6 +49,7 @@ def _build_app_host(
 
     root = host.root
     store = AppContextStore(host_app=root)
+    enable_panel_mounts(store, host.engine._engine)
     install_grip_session(store, runtime.grok, main_presentation_context=runtime.main_context)
     direct = is_direct_mode()
     ctx: RenderContext | DirectRenderContext

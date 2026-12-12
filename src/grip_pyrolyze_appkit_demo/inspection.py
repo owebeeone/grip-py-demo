@@ -1,6 +1,6 @@
 """Toolkit-neutral inspector data for the AppKit demo: graph text and example source.
 
-The Qt demo docks a ``GripGraphView`` tree and the Tk demo fills a ``Treeview``.
+The Qt inspector embeds a ``GripGraphView`` tree and the Tk demo fills a ``Treeview``.
 The AppKit catalog has no outline or table kind, so the live graph is rendered
 as indented text in a read-only ``code_view``. ``GraphModel`` (from
 ``grip_core.debug.snapshot``) supplies the same rows and change markers the Tk
@@ -16,7 +16,7 @@ from pathlib import Path
 from grip_core.debug.snapshot import GraphFrame, GraphModel, GraphRow
 from grip_pyrolyze_demo.demo_runtime import DemoRuntime
 from grip_pyrolyze_demo.grips import TabName
-from grip_pyrolyze_demo.source_view import _PROVIDERS, _source
+from grip_pyrolyze_demo.source_view import panel_source, _PROVIDERS, _source
 
 
 _PACKAGE = "grip_pyrolyze_appkit_demo"
@@ -32,6 +32,8 @@ _QT_EDITORS = ("grip_pyrolyze_demo", "editors.py")
 
 def page_source(tab: TabName) -> str:
     """The AppKit authoring source for ``tab`` followed by its shared providers."""
+    if tab == "panels":
+        return panel_source(__package__)
     sources: list[tuple[str, str, tuple[str, ...]]] = [(_PACKAGE, "ui.py", _UI_FUNCTIONS[tab])]
     if tab == "clock":
         sources.append((_PACKAGE, "editors.py", ()))

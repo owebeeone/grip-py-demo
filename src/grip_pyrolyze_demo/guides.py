@@ -1,6 +1,7 @@
 """Instructions for the interactive examples and their graph observations."""
 
 from .grips import ExampleTab
+from .panel_host import PANELS_AVAILABLE
 
 
 GUIDES: tuple[tuple[ExampleTab, str, str, str], ...] = (
@@ -13,3 +14,11 @@ GUIDES: tuple[tuple[ExampleTab, str, str, str], ...] = (
     ("coins", "Coins", "Choose different products for each market. Start with MockCoin.",
      "Follow each market's stream and compare its provider. Live feeds depend on exchange availability."),
 )
+
+if PANELS_AVAILABLE:
+    GUIDES += (
+        ("panels", "Composite Panels", "Click the counter, move it, then switch themes.",
+         "The tools mount moves between header and footer. Follow PanelTheme in the graph."),
+    )
+
+TABS = ("overview", *(guide[0] for guide in GUIDES))

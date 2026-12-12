@@ -8,7 +8,9 @@ Run it with ``python -m grip_pyrolyze_appkit_demo.main`` (``--mock`` for offline
 weather, ``--tab weather`` to open a page, ``--smoke-seconds N`` to quit after N
 seconds).
 
-Differences from the Qt edition:
+The Graph and Code actions share a reactive child window, as in Qt.
+
+AppKit details
 
 - The tab bar is one segmented control instead of a row of push buttons, and
   the weather provider is a segmented control instead of two buttons. Both do
@@ -16,8 +18,6 @@ Differences from the Qt edition:
 - The live graph is indented text in a read-only code view, refreshed every
   0.7 s, with a change marker per value, not ``GripGraphView``'s tree. The
   catalog has no outline or table kind.
-- The inspector is a pane at the right of the page, not a dock widget, and the
-  inspector buttons sit in a row at the bottom of the window, not a toolbar.
 - Text fields commit their draft when editing ends, as in Qt, through an
   ``NSControlTextDidEndEditingNotification`` observer, because the catalog's
   ``text`` kind has no end-of-editing event.
@@ -26,11 +26,7 @@ Differences from the Qt edition:
   poster accepts main-thread flushes only.
 - The minimum window size is 900x620 rather than 980x680.
 
-It needs the pyrolyze-appkit catalog kinds ``segmented``, ``popup``,
-``paragraph``, ``code_view`` and ``box``. At the time of writing they exist only
-in the pyrolyze-appkit working tree (see its
-``dev-docs/AppKitDemoCatalogAdditions.md``), so an ``appkit`` extra that names a
-released pyrolyze-appkit will not work until that catalog work is released.
+This edition uses the AppKit catalog and PyRolyze’s managed window API.
 """
 
 # Import core before loading the #@pyrolyze authored modules.

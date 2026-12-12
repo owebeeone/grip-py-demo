@@ -25,6 +25,8 @@ from grip_pyrolyze import BufferedTextInput, GRIP_DEFAULT_REGISTRY, use_grip_chi
 from .coin_scopes import CoinScopes
 from .description import configure_description
 from .grips import DemoGrips, ProviderName, TabName, WeatherGrips
+from .guides import TABS
+from .panel_host import PANELS_AVAILABLE
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +79,11 @@ class DemoRuntime:
         home.register_tap(self.clock_tap)
         home.register_tap(self.count_tap)
         home.register_tap(self.tab_tap)
+        if PANELS_AVAILABLE:
+            from .panel_theme import OCEAN, PANEL_THEME
+
+            self.panel_theme_tap = create_atom_value_tap(PANEL_THEME, initial=OCEAN)
+            home.register_tap(self.panel_theme_tap)
         home.register_tap(self.page_size_tap)
         home.register_tap(self.weather_provider_tap)
         home.register_tap(self.calculator_tap)
@@ -187,14 +194,14 @@ class DemoRuntime:
 
     def get_tab(self) -> TabName:
         tab = self._read(self.grips.CURRENT_TAB)
-        if tab in {"overview", "clock", "calc", "weather", "coins"}:
+        if tab in TABS:
             return cast(TabName, tab)
         return "overview"
 
     def set_tab(self, tab: TabName) -> None:
         if self._closed:
             return
-        if tab not in {"overview", "clock", "calc", "weather", "coins"}:
+        if tab not in TABS:
             raise ValueError(f"unsupported tab: {tab}")
         if tab == "coins" and self.coins is None:
             self._coin_visit += 1

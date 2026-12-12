@@ -28,12 +28,12 @@ if __package__ in {None, ""}:
         sys.path.insert(0, str(src_root))
     from grip_pyrolyze_demo.demo_runtime import DemoRuntime
     from grip_pyrolyze_demo.editors import connect_editors
-    from grip_pyrolyze_demo.inspection import DemoInspector
+    from grip_pyrolyze_demo.panel_host import enable_panel_mounts
     from grip_pyrolyze_demo.ui import grip_pyrolyze_demo_app
 else:
     from .demo_runtime import DemoRuntime
     from .editors import connect_editors
-    from .inspection import DemoInspector
+    from .panel_host import enable_panel_mounts
     from .ui import grip_pyrolyze_demo_app
 
 
@@ -69,6 +69,7 @@ def build_app_host() -> tuple[Any, RenderContext | DirectRenderContext, DemoRunt
     runtime = DemoRuntime()
     host = create_host()
     store = _build_app_context_store(runtime, host.app)
+    enable_panel_mounts(store, host.engine._engine)
     direct = is_direct_mode()
     ctx: RenderContext | DirectRenderContext
     if direct:
@@ -89,7 +90,6 @@ def build_app_host() -> tuple[Any, RenderContext | DirectRenderContext, DemoRunt
         )
     else:
         ctx = RenderContext(app_context_store=store)
-    inspector: DemoInspector | None = None
 
     def reconcile_host() -> None:
         if not direct:
@@ -97,8 +97,6 @@ def build_app_host() -> tuple[Any, RenderContext | DirectRenderContext, DemoRunt
             reconcile_window_content(host, ctx.committed_ui())
         connect_editors(host.root_widget, runtime)
         runtime.release_unmounted_scopes()
-        if inspector is not None:
-            inspector.sync_page()
 
     def render_root() -> None:
         assert isinstance(ctx, RenderContext)
@@ -113,8 +111,6 @@ def build_app_host() -> tuple[Any, RenderContext | DirectRenderContext, DemoRunt
         dispatcher.active = False
         tick_timer.stop()
         tick_timer.deleteLater()
-        if inspector is not None:
-            inspector.close_panel()
         try:
             if direct:
                 ctx.unmount()
@@ -134,7 +130,6 @@ def build_app_host() -> tuple[Any, RenderContext | DirectRenderContext, DemoRunt
         else:
             ctx.mount(render_root)
         reconcile_host()
-        inspector = DemoInspector(host.root_widget, runtime)
         tick_timer.start()
     except Exception:
         ctx.close_app_contexts()

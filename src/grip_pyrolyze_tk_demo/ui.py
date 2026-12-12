@@ -17,8 +17,13 @@ from grip_pyrolyze_demo.coin_scopes import (
 from grip_pyrolyze_demo.demo_runtime import DemoRuntime
 from grip_pyrolyze_demo.grips import CoinGrips
 from grip_pyrolyze_demo.guides import GUIDES
+from grip_pyrolyze_demo.panel_host import PANELS_AVAILABLE
+from grip_pyrolyze_demo.panels import composite_panels
 
 from .bindings import bind_choice, bind_editor, identify_widget
+
+if PANELS_AVAILABLE:
+    from .panel_widgets import PANEL_WIDGETS
 
 
 _TABS = (("overview", "Overview"), *((tab, title) for tab, title, _try_it, _notice in GUIDES))
@@ -317,6 +322,8 @@ def grip_pyrolyze_tk_demo_app(runtime: DemoRuntime, open_inspector: Callable[[],
                     clock_panel(runtime)
                 elif current_tab == "calc":
                     calculator_panel(runtime)
+                elif current_tab == "panels":
+                    composite_panels(runtime, PANEL_WIDGETS)
                 elif current_tab == "weather":
                     weather_panel(runtime)
                 elif current_tab == "coins" and runtime.coins is not None:

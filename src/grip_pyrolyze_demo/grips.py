@@ -12,8 +12,8 @@ from grip_py_demo.shared.cointaps import CoinSource
 from grip_py_demo.shared.taps import ProviderName
 from grip_pyrolyze import define_grip
 
-ExampleTab = Literal["clock", "calc", "weather", "coins"]
-TabName = Literal["overview", "clock", "calc", "weather", "coins"]
+ExampleTab = Literal["clock", "calc", "weather", "coins", "panels"]
+TabName = Literal["overview", "clock", "calc", "weather", "coins", "panels"]
 
 
 class DemoGrips:
