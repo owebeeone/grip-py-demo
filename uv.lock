@@ -11,7 +11,7 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-05T08:11:51.723143Z"
+exclude-newer = "2026-12-05T08:39:38.808202Z"
 exclude-newer-span = "P1W"
 
 [[package]]
@@ -415,7 +415,7 @@ provides-extras = ["dev", "financial-charts", "yahoo-finance", "harmonic-oscilla
 
 [[package]]
 name = "grip-pyrolyze"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "../grip-pyrolyze" }
 dependencies = [
     { name = "grip-core-py" },
@@ -856,7 +856,7 @@ wheels = [
 
 [[package]]
 name = "pyrolyze"
-version = "0.1.3"
+version = "0.1.4"
 source = { editable = "../pyrolyze" }
 dependencies = [
     { name = "compat-sentinel" },
@@ -885,7 +885,7 @@ dev = [
 
 [[package]]
 name = "pyrolyze-appkit"
-version = "0.1.0rc1"
+version = "0.1.0"
 source = { editable = "../pyrolyze-appkit" }
 dependencies = [
     { name = "pyobjc-framework-cocoa", marker = "sys_platform == 'darwin'" },
@@ -895,7 +895,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "pyobjc-framework-cocoa", marker = "sys_platform == 'darwin'" },
-    { name = "pyrolyze", specifier = ">=0.1.3,<0.2" },
+    { name = "pyrolyze", specifier = ">=0.1.4,<0.2" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=7.0" },
 ]
@@ -903,7 +903,7 @@ provides-extras = ["dev", "test"]
 
 [[package]]
 name = "pyrolyze-qt6"
-version = "0.1.2"
+version = "0.1.3"
 source = { editable = "../pyrolyze-qt6" }
 dependencies = [
     { name = "frozendict" },
@@ -922,7 +922,7 @@ provides-extras = ["test"]
 
 [[package]]
 name = "pyrolyze-tk"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "../pyrolyze-tk" }
 dependencies = [
     { name = "frozendict" },
