@@ -61,6 +61,12 @@ def qt(root):
     return drain, lambda: tools().width(), tear_off, reset, resize
 
 
+def tk_descendants(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from tk_descendants(child)
+
+
 def tk(root):
     import tkinter as tk
     from tkinter import ttk
@@ -71,13 +77,8 @@ def tk(root):
         for _ in range(6):
             root.host.root.update()
 
-    def descendants(widget):
-        for child in widget.winfo_children():
-            yield child
-            yield from descendants(child)
-
     def tools():
-        return next(w for w in descendants(root.windows[0]) if isinstance(w, ttk.Notebook)
+        return next(w for w in tk_descendants(root.windows[0]) if isinstance(w, ttk.Notebook)
                     and w.tabs() and w.tab(0, "text") == "Live Graph")
 
     def tear_off():
@@ -102,7 +103,7 @@ def tk(root):
         assert all(abs(a - b) <= 1 for a, b in zip(actual, point)), (actual, point, child.geometry())
 
     def resize():
-        handle = next(w for w in descendants(root.windows[0]) if w.winfo_class() == "MagicTabsSplitter"
+        handle = next(w for w in tk_descendants(root.windows[0]) if w.winfo_class() == "MagicTabsSplitter"
                       and w.winfo_width() < w.winfo_height())
         start = handle.winfo_rootx() + 2
         for kind, offset in (("<ButtonPress-1>", 0), ("<B1-Motion>", 65), ("<ButtonRelease-1>", 65)):
@@ -114,7 +115,7 @@ def tk(root):
         window.geometry("+55+73")
         drain()
         geometry = window.winfo_geometry()
-        next(w for w in descendants(window) if isinstance(w, ttk.Button)
+        next(w for w in tk_descendants(window) if isinstance(w, ttk.Button)
              and w.cget("text") == "Reset tabs").invoke()
         drain()
         assert root.windows[0] is window and window.winfo_geometry() == geometry
@@ -275,6 +276,54 @@ def exercise(session, drain, width, tear_off, reset, resize, split_below=None, c
         assert session.desk.presentation.active == session.desk.ids["calc"]
 
 
+def compact_tk(root, session, drain):
+    import tkinter as tk
+    from tkinter import ttk
+
+    def click(widget, y):
+        for event in ("<Enter>", "<ButtonPress-1>", "<ButtonRelease-1>"):
+            widget.event_generate(event, x=10, y=y)
+            drain()
+
+    window, = root.windows
+    window.geometry("477x700")
+    drain()
+    button, = (w for w in tk_descendants(window) if isinstance(w, ttk.Button)
+               and w.winfo_viewable() and w.cget("text").startswith("Tabs (8)"))
+    click(button, 10)
+    session.runtime.tick()
+    drain()
+    choices, = (w for w in tk_descendants(window) if isinstance(w, tk.Listbox) and w.winfo_viewable())
+    assert choices.size() == 8
+    index = next(i for i in range(8) if "Example Source" in choices.get(i))
+    _, y, _, height = choices.bbox(index)
+    click(choices, y + height // 2)
+    assert not choices.winfo_ismapped()
+    state = session.desk.presentation
+    assert state.active == state.regions[0].tabs[index].id
+
+
+def compact_qt(root, session, drain):
+    from PySide6.QtWidgets import QMenu, QTabWidget, QToolButton
+
+    window, = root.windows
+    window.resize(477, window.height())
+    drain()
+    assert window.width() == 477, window.minimumSize()
+    pane, = window.findChildren(QTabWidget)
+    chooser = pane.findChild(QToolButton, "magic-tabs-chooser")
+    assert pane.count() == 8 and chooser.isVisible()
+    assert window.rect().contains(chooser.mapTo(window, chooser.rect().topRight()))
+    chooser.click()
+    drain()
+    menu = pane.findChild(QMenu, "magic-tabs-choices")
+    assert menu.isVisible() and len(menu.actions()) == 8
+    menu.close()
+    session.reset()
+    drain()
+    assert window.width() == 477
+
+
 def main(backend):
     module = import_module(f"grip_pyrolyze_demo.magic_tabs.{backend}")
     name, controls = {"qt": ("Qt", qt), "tk": ("Tk", tk), "appkit": ("AppKit", appkit)}[backend]
@@ -291,7 +340,12 @@ def main(backend):
         try:
             if backend == "tk":
                 root.host.root.report_callback_exception = lambda _, exc, tb: errors.append(exc)
-            exercise(session, *controls(root))
+            actions = controls(root)
+            exercise(session, *actions)
+            if backend == "qt":
+                compact_qt(root, session, actions[0])
+            elif backend == "tk":
+                compact_tk(root, session, actions[0])
         finally:
             root.close()
     finally:

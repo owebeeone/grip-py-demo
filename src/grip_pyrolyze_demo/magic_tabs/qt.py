@@ -91,7 +91,8 @@ def surface(desk: DemoWorkbench, arrangement: Arrangement) -> None:
     runtime = desk.runtime
     use_effect(desk.sync_active, deps=(state.active,))
     temp = use_grip(runtime.weather_grips.WEATHER_TEMP_C, runtime.header_context)
-    with Window(desk.session.title, width=1340, height=840, center=True, on_mount=desk.session.attach, on_unmount=desk.session.detach):
+    with Window(desk.session.title, width=1340, height=840, min_width=477, center=True,
+                on_mount=desk.session.attach, on_unmount=desk.session.detach):
         with Qt.CQWidget():
             with Qt.CQVBoxLayout():
                 with Qt.CQHBoxLayout():
@@ -104,7 +105,7 @@ def surface(desk: DemoWorkbench, arrangement: Arrangement) -> None:
                             advertise_mount(tab.mount_name, target=mount_key(tab.mount_name), expose=True)
                 with Qt.CQHBoxLayout():
                     Qt.CQPushButton(desk.float_label(state), objectName="tabs:float", on_clicked=desk.toggle_float)
-                    Qt.CQLabel("Drag outside the window to float a tab. Drop at a pane edge to split.")
+                    Qt.CQLabel("Drag outside the window to float a tab. Drop at a pane edge to split.", wordWrap=True)
         with mount(child_windows):
             FloatingOutlet(desk)
             for item in keyed(state.floating, key=lambda item: item):
