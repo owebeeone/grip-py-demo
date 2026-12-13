@@ -35,6 +35,9 @@ tk = ["pyrolyze-tk>=0.1.0,<0.2"]
 appkit = ["pyrolyze-appkit; sys_platform == 'darwin'"]
 
 [project.scripts]
+grip-pyrolyze-magic-tabs-demo = "grip_pyrolyze_demo.magic_tabs.launch:qt"
+grip-pyrolyze-tk-magic-tabs-demo = "grip_pyrolyze_demo.magic_tabs.launch:tk"
+grip-pyrolyze-appkit-magic-tabs-demo = "grip_pyrolyze_demo.magic_tabs.launch:appkit"
 grip-py-demo = "grip_py_demo.main:main"
 grip-pyrolyze-demo = "grip_pyrolyze_demo.main:main"
 grip-pyrolyze-tk-demo = "grip_pyrolyze_tk_demo.main:main"

@@ -108,6 +108,37 @@ The script uses a virtual environment in `.venv-pypi`. When creating it,
 the script accepts Python 3.12 through 3.15 by default. Set
 `GRIP_DEMO_PYTHON` to choose a version for a new environment.
 
+### Magic Tabs editions
+
+These separate launchers use the workspace checkouts of PyRolyze and its
+native adapters. The standard launchers keep their existing tab bars and
+inspector windows. Run these from this repository with Python 3.12 and
+the transactional runtime. AppKit requires macOS.
+
+```bash
+export PYROLYZE_RUNTIME_MODE=transactional
+uv run --frozen --python 3.12 grip-pyrolyze-magic-tabs-demo --mock
+uv run --frozen --python 3.12 --extra tk grip-pyrolyze-tk-magic-tabs-demo --mock
+uv run --frozen --python 3.12 --extra appkit grip-pyrolyze-appkit-magic-tabs-demo --mock
+```
+
+Use `--tab clock` to start on Clock & Counter. The examples share one GRIP
+session. Live Graph and Example Source can move independently. Example Source
+follows the most recently selected example.
+
+- Drag a tab over a pane and choose **Join tabs** or a split direction.
+  Drop directly on a strip for a specific insertion point. Moving the last
+  tab out frees the pane's space.
+- Open **Tabs** to reach every tab in a crowded pane, preview a selection
+  and press Enter to choose or Escape to cancel.
+- Drag the divider between panes to resize them horizontally or vertically.
+  Release to keep the new proportions. Press Escape during a drag to cancel.
+- Drag beyond the window and release to float a tab with the title bar
+  centred under the pointer. Close the floating window to dock it again. **Float tab** and **Dock tab** act on the active tab.
+- **Reset tabs** docks floating tabs and restores the initial groups,
+  proportions and selection in the same window. The display, window position,
+  window size and GRIP values stay as they were.
+
 ### Inspect a running example
 
 In Qt and AppKit, choose **Show Graph** or **View Code** to open a separate
