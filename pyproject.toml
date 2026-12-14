@@ -24,6 +24,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+gryth = [
+  "pyrolyze-gryth[qt6]>=0.1.0,<0.2",
+  "gryth-example-outline>=0.1.0,<0.2",
+  "gryth-example-inspector>=0.1.0,<0.2",
+]
 dev = [
   "pytest>=9.0",
 ]
@@ -32,9 +37,13 @@ yahoo-finance = ["yfinance"]
 harmonic-oscillator = ["pyqtgraph"]
 tk = ["pyrolyze-tk>=0.1.0,<0.2"]
 # macOS only. Unbounded until pyrolyze-appkit has a published release.
-appkit = ["pyrolyze-appkit; sys_platform == 'darwin'"]
+appkit = ["pyrolyze-appkit[desktop]; sys_platform == 'darwin'"]
 
 [project.scripts]
+gryth = "grip_gryth_demo.cli:main"
+grip-pyrolyze-gryth-demo = "grip_gryth_demo.cli:qt6"
+grip-pyrolyze-tk-gryth-demo = "grip_gryth_demo.cli:tk"
+grip-pyrolyze-appkit-gryth-demo = "grip_gryth_demo.cli:appkit"
 grip-pyrolyze-magic-tabs-demo = "grip_pyrolyze_demo.magic_tabs.launch:qt"
 grip-pyrolyze-tk-magic-tabs-demo = "grip_pyrolyze_demo.magic_tabs.launch:tk"
 grip-pyrolyze-appkit-magic-tabs-demo = "grip_pyrolyze_demo.magic_tabs.launch:appkit"
@@ -53,6 +62,9 @@ grip-appkit-observatory-demo = "grip_appkit_observatory_demo.main:main"
 exclude-newer = "1 week"
 
 [tool.uv.sources]
+pyrolyze-gryth = { path = "../pyrolyze-gryth", editable = true }
+gryth-example-outline = { path = "../pyrolyze-gryth/examples/outline", editable = true }
+gryth-example-inspector = { path = "../pyrolyze-gryth/examples/inspector", editable = true }
 grip-core-py = { path = "../grip-py", editable = true }
 grip-pyrolyze = { path = "../grip-pyrolyze", editable = true }
 pyrolyze = { path = "../pyrolyze", editable = true }
@@ -62,6 +74,7 @@ pyrolyze-appkit = { path = "../pyrolyze-appkit", editable = true }
 
 [tool.hatch.build.targets.wheel]
 packages = [
+  "src/grip_gryth_demo",
   "src/grip_py_demo",
   "src/grip_pyrolyze_demo",
   "src/grip_pyrolyze_tk_demo",

@@ -1,5 +1,19 @@
 # grip-py-demo
 
+## Gryth plugin desk
+
+The [Gryth sample](src/grip_gryth_demo/README.md) combines Welcome, Help and Settings with the independently packaged Outline and Inspector plugins. With the matching PyRolyze and Gryth checkouts in the workspace, run one of these commands from this repository.
+
+```sh
+uv run --extra gryth grip-pyrolyze-gryth-demo
+uv run --extra gryth --extra tk grip-pyrolyze-tk-gryth-demo
+uv run --extra gryth --extra appkit grip-pyrolyze-appkit-gryth-demo
+```
+
+For a wheel install use `grip-py-demo[gryth]`, `grip-py-demo[gryth,tk]` or `grip-py-demo[gryth,appkit]` with matching local wheels for the framework, providers, `pyrolyze-gryth`, `gryth-example-outline` and `gryth-example-inspector`. Run the same commands without the uv prefix. Add `--memory --seconds 3` for a temporary smoke run. Tk requires Tcl/Tk and AppKit requires macOS. The lower-level Magic Tabs demos are independent of Gryth.
+
+## Other demos
+
 Qt, Tk and macOS AppKit desktop demos of [GRIP for Python](https://github.com/owebeeone/grip-py)
 (`grip-core-py`, import package `grip_core`):
 
