@@ -1,5 +1,17 @@
 # grip-py-demo
 
+## Interactive graph
+
+Run one of these commands with the matching workspace members installed.
+Select a node, drag to reposition it, scroll to zoom or press Home to fit.
+Both layouts use the same graph and interaction code on every backend.
+
+```sh
+uv run --extra graph grip-graph-demo qt6 --layout force
+uv run --extra graph --extra tk grip-graph-demo tk --layout hierarchy
+uv run --extra graph --extra appkit grip-graph-demo appkit --layout force
+```
+
 ## Gryth plugin desk
 
 The [Gryth sample](src/grip_gryth_demo/README.md) combines Welcome, Help and Settings with the independently packaged Outline and Inspector plugins. With the matching PyRolyze and Gryth checkouts in the workspace, run one of these commands from this repository.

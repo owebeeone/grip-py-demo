@@ -24,6 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+graph = ["pyrolyze-graph>=0.1.0,<0.2"]
 gryth = [
   "pyrolyze-gryth[qt6]>=0.1.0,<0.2",
   "gryth-example-outline>=0.1.0,<0.2",
@@ -40,6 +41,7 @@ tk = ["pyrolyze-tk>=0.1.0,<0.2"]
 appkit = ["pyrolyze-appkit[desktop]; sys_platform == 'darwin'"]
 
 [project.scripts]
+grip-graph-demo = "grip_graph_demo.__main__:main"
 gryth = "grip_gryth_demo.cli:main"
 grip-pyrolyze-gryth-demo = "grip_gryth_demo.cli:qt6"
 grip-pyrolyze-tk-gryth-demo = "grip_gryth_demo.cli:tk"
@@ -62,6 +64,7 @@ grip-appkit-observatory-demo = "grip_appkit_observatory_demo.main:main"
 exclude-newer = "1 week"
 
 [tool.uv.sources]
+pyrolyze-graph = { path = "../pyrolyze-graph", editable = true }
 pyrolyze-gryth = { path = "../pyrolyze-gryth", editable = true }
 gryth-example-outline = { path = "../pyrolyze-gryth/examples/outline", editable = true }
 gryth-example-inspector = { path = "../pyrolyze-gryth/examples/inspector", editable = true }
@@ -75,6 +78,7 @@ pyrolyze-appkit = { path = "../pyrolyze-appkit", editable = true }
 [tool.hatch.build.targets.wheel]
 packages = [
   "src/grip_gryth_demo",
+  "src/grip_graph_demo",
   "src/grip_py_demo",
   "src/grip_pyrolyze_demo",
   "src/grip_pyrolyze_tk_demo",

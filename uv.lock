@@ -385,6 +385,9 @@ dev = [
 financial-charts = [
     { name = "pyqtgraph" },
 ]
+graph = [
+    { name = "pyrolyze-graph" },
+]
 gryth = [
     { name = "gryth-example-inspector" },
     { name = "gryth-example-outline" },
@@ -411,6 +414,7 @@ requires-dist = [
     { name = "pyqtgraph", marker = "extra == 'harmonic-oscillator'" },
     { name = "pyrolyze", editable = "../pyrolyze" },
     { name = "pyrolyze-appkit", extras = ["desktop"], marker = "sys_platform == 'darwin' and extra == 'appkit'", editable = "../pyrolyze-appkit" },
+    { name = "pyrolyze-graph", marker = "extra == 'graph'", editable = "../pyrolyze-graph" },
     { name = "pyrolyze-gryth", extras = ["qt6"], marker = "extra == 'gryth'", editable = "../pyrolyze-gryth" },
     { name = "pyrolyze-qt6", editable = "../pyrolyze-qt6" },
     { name = "pyrolyze-tk", marker = "extra == 'tk'", editable = "../pyrolyze-tk" },
@@ -419,7 +423,7 @@ requires-dist = [
     { name = "websockets", specifier = ">=13" },
     { name = "yfinance", marker = "extra == 'yahoo-finance'" },
 ]
-provides-extras = ["gryth", "dev", "financial-charts", "yahoo-finance", "harmonic-oscillator", "tk", "appkit"]
+provides-extras = ["graph", "gryth", "dev", "financial-charts", "yahoo-finance", "harmonic-oscillator", "tk", "appkit"]
 
 [[package]]
 name = "grip-pyrolyze"
@@ -1031,6 +1035,20 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'test'", specifier = ">=7.0" },
 ]
 provides-extras = ["desktop", "dev", "test"]
+
+[[package]]
+name = "pyrolyze-graph"
+version = "0.1.0"
+source = { editable = "../pyrolyze-graph" }
+
+[package.metadata]
+requires-dist = [
+    { name = "pyrolyze-appkit", extras = ["desktop"], marker = "sys_platform == 'darwin' and extra == 'appkit'" },
+    { name = "pyrolyze-qt6", marker = "extra == 'qt6'" },
+    { name = "pyrolyze-tk", marker = "extra == 'tk'" },
+    { name = "pytest", marker = "extra == 'test'" },
+]
+provides-extras = ["qt6", "tk", "appkit", "test"]
 
 [[package]]
 name = "pyrolyze-gryth"

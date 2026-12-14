@@ -18,7 +18,7 @@ def exercise_reload(backend, temp):
     desk = example(backend)
     outline = sys.modules["outline"]
     desk.edit("Field notes", "draft")
-    desk.update_appearance(theme="nord")
+    desk.update_appearance(theme="gyldan")
     tab = next(t for t in desk.sessions.values() if t.tool_id == "example.outline.tree")
     tab.read(desk.keys.SELECT_ITEM)("Sources")
     plugin = temp / "outline.py"
@@ -62,7 +62,7 @@ def exercise_reload(backend, temp):
     assert (title, section) == ("New outline title", "Sources")
     assert new.host.reload_message == "Reloaded · 1"
     assert new.documents.get()["Field notes"] == "draft"
-    assert new.appearance.get().theme == "nord"
+    assert new.appearance.get().theme == "gyldan"
 
 
 if __name__ == "__main__":
