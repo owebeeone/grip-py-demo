@@ -7,37 +7,49 @@ from pathlib import Path
 
 from pyrolyze.desktop import DEFAULT_DESKTOP_BACKEND
 
-from gryth import ToolLink
+from grip_core import create_function_tap
+from gryth import Plugin, ToolLink
 
 from gryth_pyrolyze import Desktop, Navigation
 from gryth_pyrolyze.components import help_plugin, settings_plugin, welcome_plugin
 from gryth_pyrolyze.shell import Item
 
 
-def menu(d):
-    return [
-        Item("app", "heading", "Workspace · " + (d.document_id or "No document")),
-        Item("new", "button", "Open Field notes", lambda: d.document("Field notes")),
+def menu(document, select):
+    return (
+        Item("app", "heading", "Workspace · " + (document or "No document")),
+        Item("new", "button", "Open Field notes", lambda: select("Field notes")),
         Item(
             "clear",
             "button",
             "Clear active document",
-            lambda: d.document(None),
-            enabled=d.document_id is not None,
+            lambda: select(None),
+            enabled=document is not None,
         ),
-        *d.host.launchers(),
-    ]
+    )
 
 
-def example(backend, *, snapshot=None, **options):
+def navigation(keys, select):
+    rows = keys.key("demo.navigation")
+    return Plugin(
+        keys.plugin("demo.navigation"),
+        navigation=rows,
+        root_taps=lambda _: (create_function_tap(
+            provides=[rows], home_param_grips=[keys.DOCUMENT],
+            compute=lambda args: {rows: menu(args.get_home_param(keys.DOCUMENT), select)},
+        ),),
+    )
+
+
+def example(backend, *, snapshot=None, show_tab_chooser=False, **options):
     import inspector
     import outline
 
-    d = Desktop(
-        backend=backend,
-        navigation=Navigation("Gryth", navigation=menu, allow_debug=True),
-        **options,
-    )
+    d = Desktop(backend=backend, **options)
+    d.configure_navigation(Navigation("Gryth", include_launchers=True, allow_debug=True))
+    if show_tab_chooser:
+        d.enable_tab_chooser()
+
     def setup(desk):
         desk.debug = True
         desk.document("Field notes")
@@ -46,6 +58,7 @@ def example(backend, *, snapshot=None, **options):
         desk.settings()
 
     try:
+        d.add(lambda keys: navigation(keys, d.document))
         d.debug = True
         d.workspace.set("Field notes")
         for plugin in (welcome_plugin, settings_plugin, help_plugin, outline.plugin, inspector.plugin):
@@ -91,13 +104,14 @@ def main(backend=None):
         if args.memory
         else Path.home() / ".gryth" / (args.backend + ".json"),
         image_hosts=args.image_host,
-        show_tab_chooser=args.tab_chooser,
     )
     if args.example:
         from ._reload import run_example
 
-        return run_example(example(args.backend, **options), args.seconds)
+        return run_example(example(args.backend, show_tab_chooser=args.tab_chooser, **options), args.seconds)
     d = Desktop(backend=args.backend, **options)
+    if args.tab_chooser:
+        d.enable_tab_chooser()
     d.add(welcome_plugin)
     d.add(settings_plugin)
     d.add(help_plugin)

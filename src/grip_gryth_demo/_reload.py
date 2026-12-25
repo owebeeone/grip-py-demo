@@ -14,7 +14,10 @@ def _detach_modules():
     return {
         name: sys.modules.pop(name)
         for name in tuple(sys.modules)
-        if name == "grip_gryth_demo.cli" or name.partition(".")[0] in packages
+        # TAB is registered once per process. Keep the grip and its Binding
+        # value type together while the old and replacement desks coexist.
+        if name != "gryth_pyrolyze.binding"
+        and (name == "grip_gryth_demo.cli" or name.partition(".")[0] in packages)
     }
 
 

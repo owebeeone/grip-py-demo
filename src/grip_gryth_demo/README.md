@@ -24,7 +24,7 @@ in-memory notes, Outline selections and the theme. A counter confirms each reloa
 If an import fails, the existing desk stays open. Fix the error shown in the
 console and click **Reload** again.
 
-Restart the process for changes to the reload driver, GRIP, PyRolyze,
+Restart the process for changes to the reload driver, Gryth's tab binding module, GRIP, PyRolyze,
 desktop providers or the underlying toolkit libraries. The button is only
 available in the example.
 
