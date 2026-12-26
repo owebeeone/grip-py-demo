@@ -2,6 +2,7 @@
 
 import asyncio
 import importlib
+from dataclasses import replace
 import sys
 import traceback
 from time import monotonic
@@ -45,13 +46,13 @@ def _prepare(desk):
             show_tab_chooser=desk.show_tab_chooser,
             snapshot=snapshot,
             store=desk.store,
-            image_hosts=desk.image_hosts,
+            image_hosts=desk.downloads.image_hosts if desk.downloads else (),
+            access=replace(desk.access, read_only=desk.read_only),
         )
         candidate.documents.set(desk.documents.get())
         for tab in candidate.sessions.values():
             if tab.key in selections:
                 tab.read(candidate.keys.SELECT_ITEM)(selections[tab.key])
-        candidate.mode.set(desk.read_only)
         candidate.debug, candidate.collapsed = desk.debug, desk.collapsed
         root = candidate.mount()
         candidate.host.restore_window = restore_window

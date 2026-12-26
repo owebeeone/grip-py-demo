@@ -11,6 +11,8 @@ from grip_core import create_function_tap
 from gryth import Plugin, ToolLink
 
 from gryth_pyrolyze import Desktop, Navigation
+from gryth_pyrolyze.appearance import WallpaperDownloads
+from gryth_pyrolyze.storage import SessionStore
 from gryth_pyrolyze.components import help_plugin, settings_plugin, welcome_plugin
 from gryth_pyrolyze.shell import Item
 
@@ -41,14 +43,23 @@ def navigation(keys, select):
     )
 
 
-def example(backend, *, snapshot=None, show_tab_chooser=False, **options):
+def build_desktop(backend, store, image_hosts, show_tab_chooser, access=None):
+    desk = Desktop(backend=backend, access=access)
+    if store:
+        SessionStore(desk, store)
+    if image_hosts:
+        WallpaperDownloads(desk, image_hosts)
+    if show_tab_chooser:
+        desk.enable_tab_chooser()
+    return desk
+
+
+def example(backend, *, snapshot=None, show_tab_chooser=False, store=None, image_hosts=(), access=None):
     import inspector
     import outline
 
-    d = Desktop(backend=backend, **options)
+    d = build_desktop(backend, store, image_hosts, show_tab_chooser, access)
     d.configure_navigation(Navigation("Gryth", include_launchers=True, allow_debug=True))
-    if show_tab_chooser:
-        d.enable_tab_chooser()
 
     def setup(desk):
         desk.debug = True
@@ -99,19 +110,13 @@ def main(backend=None):
     parser.add_argument("--image-host", action="append", default=[])
     args = parser.parse_args()
     os.environ.setdefault("PYROLYZE_RUNTIME_MODE", "transactional")
-    options = dict(
-        store=None
-        if args.memory
-        else Path.home() / ".gryth" / (args.backend + ".json"),
-        image_hosts=args.image_host,
-    )
+    store = None if args.memory else Path.home() / ".gryth" / (args.backend + ".json")
     if args.example:
         from ._reload import run_example
 
-        return run_example(example(args.backend, show_tab_chooser=args.tab_chooser, **options), args.seconds)
-    d = Desktop(backend=args.backend, **options)
-    if args.tab_chooser:
-        d.enable_tab_chooser()
+        return run_example(example(args.backend, show_tab_chooser=args.tab_chooser,
+                                   store=store, image_hosts=args.image_host), args.seconds)
+    d = build_desktop(args.backend, store, args.image_host, args.tab_chooser)
     d.add(welcome_plugin)
     d.add(settings_plugin)
     d.add(help_plugin)
