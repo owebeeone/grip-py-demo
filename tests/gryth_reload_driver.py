@@ -65,6 +65,55 @@ def exercise_reload(backend, temp):
     assert new.appearance.get().theme == "gyldan"
 
 
+def exercise_access_reload(backend):
+    from unittest.mock import patch
+
+    from grip_core import GripRegistry, Grok, create_atom_value_tap
+    from grip_gryth_demo import _reload
+    from grip_gryth_demo.cli import example
+    from gryth import AccessPolicy, Keys
+    from gryth_pyrolyze.shell import Shell
+
+    graph = Grok(GripRegistry())
+    key = Keys(graph.get_registry()).ACCESS
+    tap = create_atom_value_tap(key, initial=AccessPolicy(permissions={"notes"}))
+    graph.main_home_context.register_tap(tap)
+    desk = example(backend, grok=graph)
+    desk.mode.set(True)
+    prepare, tick = _reload._prepare, Shell.tick
+    loaded = []
+
+    def capture(old):
+        new, root = prepare(old)
+        loaded.append(new)
+        assert new.grok is graph and new.read_only
+        new.mode.set(False)
+        assert old.read_only and not new.read_only
+        tap.set(AccessPolicy(read_only=True))
+        assert new.read_only and not new.access.permissions
+        assert not new.edit("Field notes", "denied")
+        return new, root
+
+    def press(shell):
+        tick(shell)
+        if not loaded:
+            shell.reload()
+
+    try:
+        with patch.object(Shell, "tick", press), patch.object(_reload, "_prepare", capture):
+            _reload.run_example(desk, seconds=2)
+        new, = loaded
+        assert desk.closed and new.closed and new.host.reload_message.endswith("1")
+        record = graph.main_home_context.get_context_node().get_producers()[key]
+        assert record.tap is tap and not record.get_destinations()
+    finally:
+        graph.main_home_context.unregister_tap(tap)
+        graph.close()
+
+
 if __name__ == "__main__":
+    if sys.argv[2:] == ["access"]:
+        exercise_access_reload(sys.argv[1])
+        sys.exit(0)
     with TemporaryDirectory() as directory:
         exercise_reload(sys.argv[1], Path(directory))

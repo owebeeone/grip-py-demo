@@ -10,7 +10,8 @@ import pytest
 
 
 @pytest.mark.parametrize("backend", ["qt6", "tk", "appkit"])
-def test_gryth_reload(backend):
+@pytest.mark.parametrize("scenario", ["plugin", "access"])
+def test_gryth_reload(backend, scenario):
     if backend == "appkit" and sys.platform != "darwin":
         pytest.skip("AppKit needs macOS")
     if backend == "tk" and sys.platform == "linux" and not os.environ.get("DISPLAY"):
@@ -19,7 +20,7 @@ def test_gryth_reload(backend):
         if find_spec(name) is None:
             pytest.skip(f"Install the gryth and backend extras for {name}")
     result = subprocess.run(
-        [sys.executable, str(Path(__file__).with_name("gryth_reload_driver.py")), backend],
+        [sys.executable, str(Path(__file__).with_name("gryth_reload_driver.py")), backend, scenario],
         env=dict(os.environ, QT_QPA_PLATFORM="offscreen", PYROLYZE_RUNTIME_MODE="transactional"),
         capture_output=True, text=True, timeout=40,
     )

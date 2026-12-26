@@ -2,7 +2,6 @@
 
 import asyncio
 import importlib
-from dataclasses import replace
 import sys
 import traceback
 from time import monotonic
@@ -11,7 +10,8 @@ from time import monotonic
 def _detach_modules():
     # Use fresh module dictionaries so an import failure leaves live functions
     # intact. Do not disturb the compiler, event loops or native registrations.
-    packages = {"gryth", "gryth_pyrolyze", "outline", "inspector"}
+    # Keep the shared gryth contracts, including the host's AccessPolicy type.
+    packages = {"gryth_pyrolyze", "outline", "inspector"}
     return {
         name: sys.modules.pop(name)
         for name in tuple(sys.modules)
@@ -28,6 +28,8 @@ def _placement(desk):
 
 
 def _prepare(desk):
+    if not desk.authority_available:
+        raise RuntimeError("access provider unavailable")
     snapshot = desk.snapshot()
     restore_window = _placement(desk)
     selections = {
@@ -47,9 +49,9 @@ def _prepare(desk):
             snapshot=snapshot,
             store=desk.store,
             image_hosts=desk.downloads.image_hosts if desk.downloads else (),
-            access=replace(desk.access, read_only=desk.read_only),
+            grok=None if desk.owns_grok else desk.grok,
         )
-        candidate.documents.set(desk.documents.get())
+        candidate.resume_drafts(desk)
         for tab in candidate.sessions.values():
             if tab.key in selections:
                 tab.read(candidate.keys.SELECT_ITEM)(selections[tab.key])

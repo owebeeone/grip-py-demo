@@ -17,10 +17,11 @@ from gryth_pyrolyze.components import help_plugin, settings_plugin, welcome_plug
 from gryth_pyrolyze.shell import Item
 
 
-def menu(document, select):
+def menu(document, select, access):
     return (
         Item("app", "heading", "Workspace · " + (document or "No document")),
-        Item("new", "button", "Open Field notes", lambda: select("Field notes")),
+        Item("new", "button", "Open Field notes", lambda: select("Field notes"),
+             enabled=access.allows("Field notes")),
         Item(
             "clear",
             "button",
@@ -37,14 +38,15 @@ def navigation(keys, select):
         keys.plugin("demo.navigation"),
         navigation=rows,
         root_taps=lambda _: (create_function_tap(
-            provides=[rows], home_param_grips=[keys.DOCUMENT],
-            compute=lambda args: {rows: menu(args.get_home_param(keys.DOCUMENT), select)},
+            provides=[rows], home_param_grips=[keys.DOCUMENT, keys.EFFECTIVE_ACCESS],
+            compute=lambda args: {rows: menu(args.get_home_param(keys.DOCUMENT), select,
+                                             args.get_home_param(keys.EFFECTIVE_ACCESS))},
         ),),
     )
 
 
-def build_desktop(backend, store, image_hosts, show_tab_chooser, access=None):
-    desk = Desktop(backend=backend, access=access)
+def build_desktop(backend, store, image_hosts, show_tab_chooser, grok=None):
+    desk = Desktop(grok, backend=backend)
     if store:
         SessionStore(desk, store)
     if image_hosts:
@@ -54,22 +56,27 @@ def build_desktop(backend, store, image_hosts, show_tab_chooser, access=None):
     return desk
 
 
-def example(backend, *, snapshot=None, show_tab_chooser=False, store=None, image_hosts=(), access=None):
+def example(backend, *, snapshot=None, show_tab_chooser=False, store=None, image_hosts=(), grok=None):
     import inspector
     import outline
 
-    d = build_desktop(backend, store, image_hosts, show_tab_chooser, access)
+    d = build_desktop(backend, store, image_hosts, show_tab_chooser, grok)
     d.configure_navigation(Navigation("Gryth", include_launchers=True, allow_debug=True))
 
     def setup(desk):
         desk.debug = True
-        desk.document("Field notes")
-        desk.dispatch("example.outline.open")
+        if desk.access.allows("Field notes"):
+            desk.document("Field notes")
+            desk.dispatch("example.outline.open")
         desk.open(ToolLink("welcome"))
         desk.settings()
 
     try:
-        d.add(lambda keys: navigation(keys, d.document))
+        def select(doc):
+            if doc is None or d.access.allows(doc):
+                d.document(doc)
+
+        d.add(lambda keys: navigation(keys, select))
         d.debug = True
         d.workspace.set("Field notes")
         for plugin in (welcome_plugin, settings_plugin, help_plugin, outline.plugin, inspector.plugin):
